@@ -1,6 +1,7 @@
 export { AnimatedHeartButton } from "./AnimatedHeartButton";
 export { AnimatedProgressBar } from "./AnimatedProgressBar";
 export { AnimatedTabIcon } from "./AnimatedTabIcon";
+export { AppTabBar, type AppTabBarProps } from "./AppTabBar";
 export { FadeSlideIn } from "./FadeSlideIn";
 export { GlassSurface } from "./GlassSurface";
 export {

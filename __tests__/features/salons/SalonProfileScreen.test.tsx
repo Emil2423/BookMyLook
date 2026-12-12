@@ -1,4 +1,5 @@
 import React from "react";
+import { ScrollView } from "react-native";
 import { fireEvent, waitFor } from "@testing-library/react-native";
 import { SalonProfileScreen } from "@/features/salons/SalonProfileScreen";
 import { resetMockDb } from "@/api/mock/db";
@@ -42,5 +43,37 @@ describe("SalonProfileScreen", () => {
 
     await fireEvent.press(getByTestId("salon-book-cta"));
     expect(mockRouter.push).toHaveBeenCalledWith("/(customer)/booking/1");
+  });
+
+  it("scrolls to non-zero section offsets when quick-jump pills are tapped", async () => {
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype as unknown as { scrollTo: (opts: unknown) => void }, "scrollTo")
+      .mockImplementation(() => {});
+
+    try {
+      const { getByTestId, findByText } = await renderWithProviders(<SalonProfileScreen salonId={1} />);
+      expect(await findByText("Nizami Gentleman's Club")).toBeTruthy();
+
+      await fireEvent(getByTestId("salon-section-services"), "layout", {
+        nativeEvent: { layout: { y: 480 } },
+      });
+      await fireEvent(getByTestId("salon-section-specialists"), "layout", {
+        nativeEvent: { layout: { y: 780 } },
+      });
+      await fireEvent(getByTestId("salon-section-hours"), "layout", {
+        nativeEvent: { layout: { y: 1060 } },
+      });
+      await fireEvent(getByTestId("salon-section-reviews"), "layout", {
+        nativeEvent: { layout: { y: 1340 } },
+      });
+
+      await fireEvent.press(getByTestId("section-tab-reviews"));
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 1328, animated: true });
+
+      await fireEvent.press(getByTestId("section-tab-hours"));
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 1048, animated: true });
+    } finally {
+      scrollToSpy.mockRestore();
+    }
   });
 });
