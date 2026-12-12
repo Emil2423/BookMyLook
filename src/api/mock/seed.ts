@@ -21,7 +21,7 @@ import type {
 } from "@/types/models";
 
 export interface MockDbState {
-  users: Array<User & { password: string }>;
+  users: (User & { password: string })[];
   deviceTokens: DeviceToken[];
   salons: Salon[];
   operatingHours: SalonOperatingHour[];
@@ -70,7 +70,7 @@ export function buildSeedDb(): MockDbState {
   const tomorrowPendingStart = isoDateAtHour(1, 11, 0);
   const tomorrowPendingEnd = isoDateAtHour(1, 11, 45);
 
-  const users: Array<User & { password: string }> = [
+  const users: (User & { password: string })[] = [
     {
       id: 1,
       full_name: "Aysel Mammadova",

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Button,
@@ -14,13 +15,16 @@ import {
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
+import { AvatarBadge } from "@/components/AvatarBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { MetricTile } from "@/components/MetricTile";
 import { NotificationsBell } from "@/components/NotificationsBell";
 import { StatusChip } from "@/components/StatusChip";
 import { useNotificationsQuery } from "@/features/notifications/useNotifications";
 import { useAuthStore } from "@/store/authStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
+import { getStatusBadgeTone } from "@/theme/tokens";
 import type { PaymentMethod } from "@/types/enums";
 import type { Appointment } from "@/types/models";
 import { formatDateTime, formatPrice } from "@/utils/format";
@@ -78,6 +82,13 @@ export function StaffScheduleScreen() {
     return <JoinSalonScreen />;
   }
 
+  const appointments = scheduleQuery.data ?? [];
+  const pendingCount = appointments.filter((a) => a.status === "PENDING").length;
+  const confirmedCount = appointments.filter((a) => a.status === "CONFIRMED").length;
+  const unpaidCount = appointments.filter(
+    (a) => a.payment?.status !== "PAID" && a.status !== "CANCELLED" && a.status !== "NO_SHOW",
+  ).length;
+
   const unreadCount = (notificationsQuery.data ?? []).filter((n) => !n.is_read).length;
   const apiError = scheduleQuery.error
     ? normalizeApiError(scheduleQuery.error).message
@@ -129,6 +140,27 @@ export function StaffScheduleScreen() {
         />
       </View>
 
+      <View style={styles.kpiRow}>
+        <MetricTile
+          icon="clock-alert-outline"
+          label={t("enums.appointmentStatus.PENDING")}
+          value={pendingCount}
+          tone="warning"
+        />
+        <MetricTile
+          icon="calendar-check-outline"
+          label={t("enums.appointmentStatus.CONFIRMED")}
+          value={confirmedCount}
+          tone="primary"
+        />
+        <MetricTile
+          icon="cash-clock"
+          label={t("enums.paymentStatus.UNPAID")}
+          value={unpaidCount}
+          tone="secondary"
+        />
+      </View>
+
       <SegmentedButtons
         value={range}
         onValueChange={(v) => setRange(v as ScheduleRange)}
@@ -145,7 +177,7 @@ export function StaffScheduleScreen() {
         <ActivityIndicator size="large" style={styles.loader} />
       ) : (
         <FlatList
-          data={scheduleQuery.data ?? []}
+          data={appointments}
           keyExtractor={(item) => String(item.id)}
           onRefresh={() => void scheduleQuery.refetch()}
           refreshing={scheduleQuery.isRefetching}
@@ -154,27 +186,49 @@ export function StaffScheduleScreen() {
             const isPaid = item.payment?.status === "PAID";
             const canSettle =
               !isPaid && item.status !== "CANCELLED" && item.status !== "NO_SHOW";
+            const customerLabel = item.customer_name ?? `Customer #${item.customer_id}`;
+            const accent = getStatusBadgeTone(item.status, theme.dark).text;
 
             return (
-              <Card style={styles.card} testID={`staff-appt-${item.id}`}>
+              <Card
+                style={[styles.card, { borderLeftColor: accent }]}
+                testID={`staff-appt-${item.id}`}
+              >
                 <Card.Content style={styles.cardBody}>
                   <View style={styles.rowBetween}>
-                    <Text variant="titleMedium" style={styles.bold}>
-                      {item.customer_name ?? `Customer #${item.customer_id}`}
-                    </Text>
+                    <View style={styles.customerHeader}>
+                      <AvatarBadge name={customerLabel} size={36} tone="neutral" />
+                      <View style={styles.flex}>
+                        <Text variant="titleMedium" style={styles.bold}>
+                          {customerLabel}
+                        </Text>
+                        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                          {item.confirmation_code} · {formatDateTime(item.start_datetime, locale)}
+                        </Text>
+                      </View>
+                    </View>
                     <StatusChip status={item.status} domain="appointment" />
                   </View>
 
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {item.confirmation_code} · {formatDateTime(item.start_datetime, locale)}
-                  </Text>
+                  {item.customer_phone ? (
+                    <View style={styles.metaLine}>
+                      <MaterialCommunityIcons
+                        name="phone-outline"
+                        size={14}
+                        color={theme.colors.onSurfaceVariant}
+                      />
+                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                        {item.customer_phone}
+                      </Text>
+                    </View>
+                  ) : null}
 
                   <Text variant="bodyMedium">
                     {item.services.map((s) => s.service_name).join(", ")}
                   </Text>
 
                   <View style={styles.rowBetween}>
-                    <Text variant="titleSmall" style={styles.bold}>
+                    <Text variant="titleSmall" style={[styles.bold, { color: theme.colors.primary }]}>
                       {formatPrice(item.estimated_total_price)}
                     </Text>
                     <StatusChip
@@ -291,6 +345,7 @@ export function StaffScheduleScreen() {
                     {canSettle ? (
                       <Button
                         compact
+                        icon="cash-register"
                         mode="outlined"
                         onPress={() => setSettleTarget(item)}
                         testID={`settle-payment-appt-${item.id}`}
@@ -303,7 +358,9 @@ export function StaffScheduleScreen() {
               </Card>
             );
           }}
-          ListEmptyComponent={<EmptyState title={t("staff.emptySchedule")} />}
+          ListEmptyComponent={
+            <EmptyState icon="calendar-blank-outline" title={t("staff.emptySchedule")} />
+          }
         />
       )}
 
@@ -355,13 +412,17 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   headerLeft: { flex: 1 },
-  title: { fontWeight: "700" },
+  title: { fontWeight: "800" },
+  kpiRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
   tabs: { marginBottom: 12 },
   loader: { marginTop: 40 },
-  list: { paddingBottom: 24, gap: 12 },
-  card: { marginBottom: 10, borderRadius: 14 },
+  list: { paddingBottom: 24, gap: 10 },
+  card: { marginBottom: 10, borderRadius: 16, borderLeftWidth: 4 },
   cardBody: { gap: 8 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  customerHeader: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
+  flex: { flex: 1 },
+  metaLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   bold: { fontWeight: "700" },
   actions: { flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 4 },
 });

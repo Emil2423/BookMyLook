@@ -68,7 +68,7 @@ function parseBody(raw: unknown): Record<string, unknown> {
   }
   if (typeof raw === "object" && "_parts" in (raw as Record<string, unknown>)) {
     const out: Record<string, unknown> = {};
-    const parts = (raw as { _parts: Array<[string, unknown]> })._parts;
+    const parts = (raw as { _parts: [string, unknown][] })._parts;
     for (const [k, v] of parts) {
       if (k in out) {
         const existing = out[k];

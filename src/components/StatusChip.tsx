@@ -1,8 +1,8 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Text } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import { statusBadgeColors } from "@/theme/tokens";
+import { getStatusBadgeTone } from "@/theme/tokens";
 import type { AppointmentStatus, PaymentStatus, SalonStatus } from "@/types/enums";
 
 type StatusKind = AppointmentStatus | SalonStatus | PaymentStatus;
@@ -14,7 +14,8 @@ interface StatusChipProps {
 
 export function StatusChip({ status, domain = "appointment" }: StatusChipProps) {
   const { t } = useTranslation();
-  const tone = statusBadgeColors[status];
+  const theme = useTheme();
+  const tone = getStatusBadgeTone(status, theme.dark);
   const key =
     domain === "salon"
       ? `enums.salonStatus.${status}`
@@ -24,6 +25,7 @@ export function StatusChip({ status, domain = "appointment" }: StatusChipProps) 
 
   return (
     <View style={[styles.pill, { backgroundColor: tone.background, borderColor: tone.border }]}>
+      <View style={[styles.dot, { backgroundColor: tone.text }]} />
       <Text variant="labelSmall" style={[styles.label, { color: tone.text }]}>
         {t(key)}
       </Text>
@@ -34,10 +36,18 @@ export function StatusChip({ status, domain = "appointment" }: StatusChipProps) 
 const styles = StyleSheet.create({
   pill: {
     alignSelf: "flex-start",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
     borderWidth: 1,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   label: {
     fontWeight: "700",

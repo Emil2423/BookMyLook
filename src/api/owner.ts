@@ -96,7 +96,7 @@ export const ownerApi = {
 
   async saveOperatingHours(
     salonId: number,
-    operatingHours: Array<Omit<SalonOperatingHour, "id" | "salon_id">>,
+    operatingHours: Omit<SalonOperatingHour, "id" | "salon_id">[],
   ): Promise<SalonOperatingHour[]> {
     const { data } = await apiClient.put<SalonOperatingHour[]>(
       `/owner/salons/${salonId}/operating-hours/`,

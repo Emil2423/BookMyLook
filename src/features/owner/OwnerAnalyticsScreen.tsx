@@ -11,7 +11,11 @@ import {
 } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
+import { AvatarBadge } from "@/components/AvatarBadge";
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { MetricTile } from "@/components/MetricTile";
+import { SectionHeader } from "@/components/SectionHeader";
 import { toNumber } from "@/utils/booking";
 import { formatPrice } from "@/utils/format";
 import { useActiveOwnerSalon, useOwnerAnalyticsQuery } from "./useOwner";
@@ -61,42 +65,48 @@ export function OwnerAnalyticsScreen() {
         onRetry={() => void analyticsQuery.refetch()}
       />
 
-      {analyticsQuery.isLoading ? (
+      {salonId === null ? (
+        <EmptyState
+          icon="chart-box-outline"
+          title={t("owner.emptySalonTitle")}
+          subtitle={t("owner.emptySalonSubtitle")}
+        />
+      ) : analyticsQuery.isLoading ? (
         <ActivityIndicator size="large" style={styles.loader} />
       ) : data ? (
         <>
-          <View style={styles.kpiGrid}>
-            <Surface style={styles.kpiCard} elevation={1}>
-              <Text variant="labelMedium">{t("owner.totalRevenue")}</Text>
-              <Text variant="titleLarge" style={styles.bold}>
-                {formatPrice(data.total_revenue)}
-              </Text>
-            </Surface>
-            <Surface style={styles.kpiCard} elevation={1}>
-              <Text variant="labelMedium">{t("owner.paidRevenue")}</Text>
-              <Text variant="titleLarge" style={styles.bold}>
-                {formatPrice(data.paid_revenue)}
-              </Text>
-            </Surface>
-            <Surface style={styles.kpiCard} elevation={1}>
-              <Text variant="labelMedium">{t("owner.unpaidRevenue")}</Text>
-              <Text variant="titleLarge" style={styles.bold}>
-                {formatPrice(data.unpaid_revenue)}
-              </Text>
-            </Surface>
-            <Surface style={styles.kpiCard} elevation={1}>
-              <Text variant="labelMedium">{t("owner.totalAppointments")}</Text>
-              <Text variant="titleLarge" style={styles.bold}>
-                {data.total_appointments}
-              </Text>
-            </Surface>
+          <View style={styles.kpiRow}>
+            <MetricTile
+              icon="cash-multiple"
+              label={t("owner.totalRevenue")}
+              value={formatPrice(data.total_revenue)}
+              tone="primary"
+            />
+            <MetricTile
+              icon="check-circle-outline"
+              label={t("owner.paidRevenue")}
+              value={formatPrice(data.paid_revenue)}
+              tone="success"
+            />
+          </View>
+          <View style={styles.kpiRow}>
+            <MetricTile
+              icon="clock-outline"
+              label={t("owner.unpaidRevenue")}
+              value={formatPrice(data.unpaid_revenue)}
+              tone="warning"
+            />
+            <MetricTile
+              icon="calendar-check-outline"
+              label={t("owner.totalAppointments")}
+              value={data.total_appointments}
+              tone="secondary"
+            />
           </View>
 
-          <Card style={styles.chartCard}>
+          <Card style={[styles.chartCard, { borderColor: theme.colors.outlineVariant }]}>
             <Card.Content style={styles.chartBody}>
-              <Text variant="titleMedium" style={styles.bold}>
-                {t("owner.totalRevenue")}
-              </Text>
+              <SectionHeader title={t("owner.totalRevenue")} />
               <BarChart
                 data={revenueBars}
                 barWidth={32}
@@ -108,11 +118,9 @@ export function OwnerAnalyticsScreen() {
             </Card.Content>
           </Card>
 
-          <Card style={styles.chartCard}>
+          <Card style={[styles.chartCard, { borderColor: theme.colors.outlineVariant }]}>
             <Card.Content style={styles.chartBody}>
-              <Text variant="titleMedium" style={styles.bold}>
-                {t("owner.peakHours")}
-              </Text>
+              <SectionHeader title={t("owner.peakHours")} />
               <BarChart
                 data={peakHourBars}
                 barWidth={28}
@@ -124,16 +132,41 @@ export function OwnerAnalyticsScreen() {
             </Card.Content>
           </Card>
 
-          <Surface style={styles.leaderboard} elevation={1}>
-            <Text variant="titleMedium" style={styles.bold}>
-              {t("owner.topStaff")}
-            </Text>
-            {data.top_staff.map((row) => (
+          <Surface
+            style={[
+              styles.leaderboard,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+            ]}
+            elevation={1}
+          >
+            <SectionHeader title={t("owner.topStaff")} />
+            {data.top_staff.map((row, idx) => (
               <View
                 key={row.staff_id}
                 style={styles.leaderRow}
                 testID={`top-staff-${row.staff_id}`}
               >
+                <View
+                  style={[
+                    styles.rankBadge,
+                    {
+                      backgroundColor:
+                        idx === 0 ? theme.colors.secondaryContainer : theme.colors.surfaceVariant,
+                    },
+                  ]}
+                >
+                  <Text
+                    variant="labelMedium"
+                    style={{
+                      fontWeight: "800",
+                      color:
+                        idx === 0 ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant,
+                    }}
+                  >
+                    #{idx + 1}
+                  </Text>
+                </View>
+                <AvatarBadge name={row.full_name} size={36} tone="primary" />
                 <View style={styles.flex}>
                   <Text variant="titleSmall" style={styles.bold}>
                     {row.full_name}
@@ -143,7 +176,7 @@ export function OwnerAnalyticsScreen() {
                     {toNumber(row.avg_rating).toFixed(1)}
                   </Text>
                 </View>
-                <Text variant="titleSmall" style={styles.bold}>
+                <Text variant="titleSmall" style={[styles.bold, { color: theme.colors.primary }]}>
                   {formatPrice(row.revenue)}
                 </Text>
               </View>
@@ -157,13 +190,19 @@ export function OwnerAnalyticsScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 32 },
-  bold: { fontWeight: "700" },
+  bold: { fontWeight: "800" },
   loader: { marginTop: 40 },
-  kpiGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  kpiCard: { width: "48%", padding: 14, borderRadius: 14, gap: 4 },
-  chartCard: { borderRadius: 14 },
+  kpiRow: { flexDirection: "row", gap: 10 },
+  chartCard: { borderRadius: 18, borderWidth: 1 },
   chartBody: { gap: 12 },
-  leaderboard: { padding: 14, borderRadius: 14, gap: 10 },
-  leaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  leaderboard: { padding: 16, borderRadius: 18, borderWidth: 1, gap: 12 },
+  leaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
+  rankBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   flex: { flex: 1 },
 });

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Button,
@@ -7,6 +8,7 @@ import {
   Dialog,
   Portal,
   SegmentedButtons,
+  Surface,
   Text,
   TextInput,
   useTheme,
@@ -18,6 +20,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { StatusChip } from "@/components/StatusChip";
 import { normalizeApiError } from "@/api/errors";
 import { usePreferencesStore } from "@/store/preferencesStore";
+import { getStatusBadgeTone } from "@/theme/tokens";
 import type { Appointment } from "@/types/models";
 import { canModifyAppointment } from "@/utils/booking";
 import { formatDateTime, formatPrice } from "@/utils/format";
@@ -120,35 +123,65 @@ export function BookingsHistoryScreen() {
             const showCutoffNotice =
               ["PENDING", "CONFIRMED"].includes(item.status) && !modifiable;
             const canReview = item.status === "COMPLETED" && !item.has_review;
+            const accentColor = getStatusBadgeTone(item.status, theme.dark).text;
 
             return (
-              <Card style={styles.card} testID={`booking-card-${item.id}`}>
+              <Card
+                style={[styles.card, { borderLeftColor: accentColor }]}
+                testID={`booking-card-${item.id}`}
+              >
                 <Card.Content style={styles.cardContent}>
                   <View style={styles.rowBetween}>
-                    <Text variant="titleMedium" style={styles.bold}>
+                    <Text variant="titleMedium" style={[styles.bold, styles.flex]}>
                       {item.salon_name}
                     </Text>
                     <StatusChip status={item.status} />
                   </View>
 
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {item.confirmation_code} · {formatDateTime(item.start_datetime, locale)}
-                  </Text>
+                  <View style={styles.metaLine}>
+                    <MaterialCommunityIcons
+                      name="calendar-clock"
+                      size={15}
+                      color={theme.colors.onSurfaceVariant}
+                    />
+                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {item.confirmation_code} · {formatDateTime(item.start_datetime, locale)}
+                    </Text>
+                  </View>
 
                   <Text variant="bodyMedium">
                     {item.services.map((s) => s.service_name).join(", ")} ·{" "}
-                    <Text style={styles.bold}>{formatPrice(item.estimated_total_price)}</Text>
+                    <Text style={[styles.bold, { color: theme.colors.primary }]}>
+                      {formatPrice(item.estimated_total_price)}
+                    </Text>
                   </Text>
 
                   {showCutoffNotice ? (
-                    <Text variant="bodySmall" style={{ color: theme.colors.error }}>
-                      {t("bookings.cutoffNotice")}
-                    </Text>
+                    <Surface
+                      style={[
+                        styles.cutoffPill,
+                        { backgroundColor: theme.colors.errorContainer },
+                      ]}
+                      elevation={0}
+                    >
+                      <MaterialCommunityIcons
+                        name="clock-alert-outline"
+                        size={15}
+                        color={theme.colors.onErrorContainer}
+                      />
+                      <Text
+                        variant="bodySmall"
+                        style={{ color: theme.colors.onErrorContainer, flex: 1 }}
+                      >
+                        {t("bookings.cutoffNotice")}
+                      </Text>
+                    </Surface>
                   ) : null}
 
                   <View style={styles.actions}>
                     <Button
                       compact
+                      icon="ticket-confirmation-outline"
                       mode="outlined"
                       onPress={() => router.push(`/(customer)/voucher/${item.id}`)}
                     >
@@ -181,6 +214,7 @@ export function BookingsHistoryScreen() {
                     {canReview ? (
                       <Button
                         compact
+                        icon="star-outline"
                         mode="contained"
                         onPress={() => setReviewTarget(item)}
                         testID={`leave-review-${item.id}`}
@@ -190,7 +224,7 @@ export function BookingsHistoryScreen() {
                     ) : null}
 
                     {item.status === "COMPLETED" && item.has_review ? (
-                      <Text variant="labelMedium" style={{ color: theme.colors.primary }}>
+                      <Text variant="labelMedium" style={{ color: theme.colors.primary, fontWeight: "700" }}>
                         ✓ {t("bookings.reviewedBadge")}
                       </Text>
                     ) : null}
@@ -201,6 +235,13 @@ export function BookingsHistoryScreen() {
           }}
           ListEmptyComponent={
             <EmptyState
+              icon={
+                tab === "UPCOMING"
+                  ? "calendar-blank-outline"
+                  : tab === "COMPLETED"
+                    ? "check-decagram-outline"
+                    : "calendar-remove-outline"
+              }
               title={
                 tab === "UPCOMING"
                   ? t("bookings.emptyUpcoming")
@@ -249,13 +290,23 @@ export function BookingsHistoryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  heading: { fontWeight: "700", marginBottom: 12 },
+  heading: { fontWeight: "800", marginBottom: 12 },
   tabs: { marginBottom: 12 },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 10 },
-  card: { marginBottom: 10, borderRadius: 14 },
+  card: { marginBottom: 10, borderRadius: 16, borderLeftWidth: 4 },
   cardContent: { gap: 8 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  flex: { flex: 1 },
+  metaLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   bold: { fontWeight: "700" },
+  cutoffPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 4 },
 });

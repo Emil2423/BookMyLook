@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button, Chip, HelperText, Surface, Text, TextInput, useTheme } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -10,13 +11,18 @@ import { roleHomeRoute } from "@/utils/role";
 import { registerSchema, type RegisterFormValues } from "./schemas";
 import { useRegisterMutation } from "./useAuthMutations";
 
-const SELECTABLE_ROLES: Array<"CUSTOMER" | "STAFF" | "OWNER"> = ["CUSTOMER", "STAFF", "OWNER"];
+const SELECTABLE_ROLES: { role: "CUSTOMER" | "STAFF" | "OWNER"; icon: "account-outline" | "scissors-cutting" | "storefront-outline" }[] = [
+  { role: "CUSTOMER", icon: "account-outline" },
+  { role: "STAFF", icon: "scissors-cutting" },
+  { role: "OWNER", icon: "storefront-outline" },
+];
 
 export function RegisterScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const registerMutation = useRegisterMutation();
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     control,
@@ -52,14 +58,25 @@ export function RegisterScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Surface style={styles.card} elevation={2}>
+        <View style={styles.brandHeader}>
+          <View style={[styles.logoBox, { backgroundColor: theme.colors.primaryContainer }]}>
+            <MaterialCommunityIcons name="account-plus-outline" size={24} color={theme.colors.primary} />
+          </View>
           <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.primary }]}>
             {t("auth.registerTitle")}
           </Text>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 16 }}>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
             {t("auth.registerSubtitle")}
           </Text>
+        </View>
 
+        <Surface
+          style={[
+            styles.card,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+          ]}
+          elevation={2}
+        >
           <Controller
             control={control}
             name="full_name"
@@ -70,6 +87,7 @@ export function RegisterScreen() {
                 onChangeText={onChange}
                 onBlur={onBlur}
                 mode="outlined"
+                left={<TextInput.Icon icon="account-outline" />}
                 testID="register-fullname"
                 error={Boolean(errors.full_name)}
               />
@@ -91,6 +109,7 @@ export function RegisterScreen() {
                 autoCapitalize="none"
                 keyboardType="email-address"
                 mode="outlined"
+                left={<TextInput.Icon icon="email-outline" />}
                 testID="register-email"
                 error={Boolean(errors.email)}
               />
@@ -111,6 +130,7 @@ export function RegisterScreen() {
                 onBlur={onBlur}
                 keyboardType="phone-pad"
                 mode="outlined"
+                left={<TextInput.Icon icon="phone-outline" />}
                 testID="register-phone"
                 error={Boolean(errors.phone)}
               />
@@ -129,8 +149,15 @@ export function RegisterScreen() {
                 value={value}
                 onChangeText={onChange}
                 onBlur={onBlur}
-                secureTextEntry
+                secureTextEntry={!showPassword}
                 mode="outlined"
+                left={<TextInput.Icon icon="lock-outline" />}
+                right={
+                  <TextInput.Icon
+                    icon={showPassword ? "eye-off-outline" : "eye-outline"}
+                    onPress={() => setShowPassword((prev) => !prev)}
+                  />
+                }
                 testID="register-password"
                 error={Boolean(errors.password)}
               />
@@ -148,14 +175,15 @@ export function RegisterScreen() {
             name="role"
             render={({ field: { value, onChange } }) => (
               <View style={styles.roleRow}>
-                {SELECTABLE_ROLES.map((r) => (
+                {SELECTABLE_ROLES.map((item) => (
                   <Chip
-                    key={r}
-                    selected={value === r}
-                    onPress={() => onChange(r)}
-                    testID={`role-chip-${r}`}
+                    key={item.role}
+                    icon={item.icon}
+                    selected={value === item.role}
+                    onPress={() => onChange(item.role)}
+                    testID={`role-chip-${item.role}`}
                   >
-                    {t(`enums.role.${r}`)}
+                    {t(`enums.role.${item.role}`)}
                   </Chip>
                 ))}
               </View>
@@ -172,6 +200,7 @@ export function RegisterScreen() {
             loading={registerMutation.isPending}
             disabled={registerMutation.isPending}
             style={styles.submitBtn}
+            contentStyle={styles.submitBtnContent}
             testID="register-submit"
           >
             {t("auth.signUp")}
@@ -189,9 +218,18 @@ export function RegisterScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: { flexGrow: 1, padding: 20, justifyContent: "center" },
-  card: { padding: 20, borderRadius: 16 },
-  title: { fontWeight: "700", marginBottom: 4 },
-  roleLabel: { marginTop: 4, marginBottom: 8 },
+  brandHeader: { alignItems: "center", gap: 6, marginBottom: 16 },
+  logoBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  card: { padding: 22, borderRadius: 24, borderWidth: 1 },
+  title: { fontWeight: "800" },
+  roleLabel: { marginTop: 4, marginBottom: 8, fontWeight: "700" },
   roleRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
-  submitBtn: { marginTop: 8, marginBottom: 8 },
+  submitBtn: { marginTop: 8, marginBottom: 8, borderRadius: 14 },
+  submitBtnContent: { paddingVertical: 4 },
 });

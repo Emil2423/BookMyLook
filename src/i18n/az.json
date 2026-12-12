@@ -259,7 +259,8 @@
     "reason": "Səbəb",
     "portfolioEmpty": "Hələ portfolio şəkli yüklənməyib.",
     "caption": "Başlıq (istəyə bağlı)",
-    "uploadPhoto": "Portfolio şəkli yüklə"
+    "uploadPhoto": "Portfolio şəkli yüklə",
+    "refreshStatus": "Statusu yenilə"
   },
   "owner": {
     "emptySalonTitle": "Hələ salon qeydiyyatı yoxdur",
@@ -310,7 +311,8 @@
     "unpaidRevenue": "Ödəniş gözləyir",
     "totalAppointments": "Randevular",
     "peakHours": "Pik randevu saatları",
-    "topStaff": "Ən yaxşı heyət"
+    "topStaff": "Ən yaxşı heyət",
+    "quickActions": "Sürətli keçidlər"
   },
   "admin": {
     "approvalsTitle": "Salon Təsdiqləri",
