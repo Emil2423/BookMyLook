@@ -1,0 +1,173 @@
+import * as SecureStore from "expo-secure-store";
+import { create } from "zustand";
+import { authApi } from "@/api/auth";
+import { configureAuthHooks } from "@/api/client";
+import { setMockSessionToken } from "@/api/mock/adapter";
+import type { UserRole } from "@/types/enums";
+import type { User } from "@/types/models";
+import { normalizeRole } from "@/utils/role";
+
+const ACCESS_TOKEN_KEY = "bookmylook_access_token";
+const REFRESH_TOKEN_KEY = "bookmylook_refresh_token";
+const USER_CACHE_KEY = "bookmylook_user_cache";
+
+interface AuthState {
+  user: User | null;
+  role: UserRole | null;
+  accessToken: string | null;
+  refreshToken: string | null;
+  isAuthenticated: boolean;
+  isHydrated: boolean;
+  setSession: (payload: { access: string; refresh: string; user?: User }) => Promise<void>;
+  updateTokens: (access: string, refresh?: string) => Promise<void>;
+  refreshUser: () => Promise<User | null>;
+  clearSession: () => Promise<void>;
+  hydrate: () => Promise<void>;
+}
+
+async function persistSecure(key: string, value: string | null): Promise<void> {
+  try {
+    if (value === null) {
+      await SecureStore.deleteItemAsync(key);
+    } else {
+      await SecureStore.setItemAsync(key, value);
+    }
+  } catch {
+    // Web or constrained environments may not persist SecureStore
+  }
+}
+
+export const useAuthStore = create<AuthState>((set, get) => ({
+  user: null,
+  role: null,
+  accessToken: null,
+  refreshToken: null,
+  isAuthenticated: false,
+  isHydrated: false,
+
+  setSession: async ({ access, refresh, user }) => {
+    setMockSessionToken(access);
+    await Promise.all([
+      persistSecure(ACCESS_TOKEN_KEY, access),
+      persistSecure(REFRESH_TOKEN_KEY, refresh),
+    ]);
+
+    set({
+      accessToken: access,
+      refreshToken: refresh,
+      isAuthenticated: true,
+    });
+
+    const resolvedUser = user
+      ? { ...user, role: normalizeRole(user.role) }
+      : await authApi.me();
+
+    await persistSecure(USER_CACHE_KEY, JSON.stringify(resolvedUser));
+
+    set({
+      user: resolvedUser,
+      role: normalizeRole(resolvedUser.role),
+      isAuthenticated: true,
+      isHydrated: true,
+    });
+  },
+
+  updateTokens: async (access, refresh) => {
+    const nextRefresh = refresh ?? get().refreshToken;
+    setMockSessionToken(access);
+    await Promise.all([
+      persistSecure(ACCESS_TOKEN_KEY, access),
+      persistSecure(REFRESH_TOKEN_KEY, nextRefresh),
+    ]);
+    set({
+      accessToken: access,
+      refreshToken: nextRefresh,
+    });
+  },
+
+  refreshUser: async () => {
+    try {
+      const me = await authApi.me();
+      await persistSecure(USER_CACHE_KEY, JSON.stringify(me));
+      set({
+        user: me,
+        role: normalizeRole(me.role),
+        isAuthenticated: true,
+      });
+      return me;
+    } catch {
+      return null;
+    }
+  },
+
+  clearSession: async () => {
+    setMockSessionToken(null);
+    await Promise.all([
+      persistSecure(ACCESS_TOKEN_KEY, null),
+      persistSecure(REFRESH_TOKEN_KEY, null),
+      persistSecure(USER_CACHE_KEY, null),
+    ]);
+    set({
+      user: null,
+      role: null,
+      accessToken: null,
+      refreshToken: null,
+      isAuthenticated: false,
+      isHydrated: true,
+    });
+  },
+
+  hydrate: async () => {
+    try {
+      const [access, refresh, cachedUserRaw] = await Promise.all([
+        SecureStore.getItemAsync(ACCESS_TOKEN_KEY),
+        SecureStore.getItemAsync(REFRESH_TOKEN_KEY),
+        SecureStore.getItemAsync(USER_CACHE_KEY),
+      ]);
+
+      if (!access || !refresh) {
+        set({ isHydrated: true, isAuthenticated: false });
+        return;
+      }
+
+      setMockSessionToken(access);
+      set({
+        accessToken: access,
+        refreshToken: refresh,
+        isAuthenticated: true,
+      });
+
+      try {
+        const me = await authApi.me();
+        await persistSecure(USER_CACHE_KEY, JSON.stringify(me));
+        set({
+          user: me,
+          role: normalizeRole(me.role),
+          isAuthenticated: true,
+          isHydrated: true,
+        });
+      } catch {
+        if (cachedUserRaw) {
+          const parsed = JSON.parse(cachedUserRaw) as User;
+          set({
+            user: parsed,
+            role: normalizeRole(parsed.role),
+            isAuthenticated: true,
+            isHydrated: true,
+          });
+        } else {
+          await get().clearSession();
+        }
+      }
+    } catch {
+      set({ isHydrated: true });
+    }
+  },
+}));
+
+configureAuthHooks({
+  getAccessToken: () => useAuthStore.getState().accessToken,
+  getRefreshToken: () => useAuthStore.getState().refreshToken,
+  onTokensRefreshed: (access, refresh) => useAuthStore.getState().updateTokens(access, refresh),
+  onRefreshFailure: () => useAuthStore.getState().clearSession(),
+});

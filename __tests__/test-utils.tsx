@@ -20,7 +20,7 @@ export function createTestQueryClient() {
   });
 }
 
-export function renderWithProviders(
+export async function renderWithProviders(
   ui: React.ReactElement,
   options?: Omit<RenderOptions, "wrapper"> & { queryClient?: QueryClient },
 ) {
@@ -33,8 +33,9 @@ export function renderWithProviders(
     </I18nextProvider>
   );
 
+  const utils = await render(ui, { wrapper: Wrapper, ...options });
   return {
     queryClient: client,
-    ...render(ui, { wrapper: Wrapper, ...options }),
+    ...utils,
   };
 }
