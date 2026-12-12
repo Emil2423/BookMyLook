@@ -5,6 +5,8 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { authApi } from "@/api/auth";
 import { normalizeApiError } from "@/api/errors";
+import { AvatarBadge } from "@/components/AvatarBadge";
+import { SectionHeader } from "@/components/SectionHeader";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useAuthStore } from "@/store/authStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
@@ -56,19 +58,44 @@ export function ProfileScreen() {
         {t("profile.title")}
       </Text>
 
-      <Surface style={styles.card} elevation={1}>
-        <Text variant="titleMedium" style={styles.bold}>
-          {t("profile.accountDetails")}
-        </Text>
-        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-          {user?.email} · {user?.role ? t(`enums.role.${user.role}`) : ""}
-        </Text>
+      <Surface
+        style={[
+          styles.heroCard,
+          { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+        ]}
+        elevation={1}
+      >
+        <AvatarBadge name={user?.full_name ?? t("common.appName")} size={56} />
+        <View style={styles.heroInfo}>
+          <Text variant="titleLarge" style={styles.bold}>
+            {user?.full_name ?? ""}
+          </Text>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            {user?.email ?? ""}
+          </Text>
+          {user?.role ? (
+            <Chip compact icon="shield-account-outline" style={styles.roleBadge}>
+              {t(`enums.role.${user.role}`)}
+            </Chip>
+          ) : null}
+        </View>
+      </Surface>
+
+      <Surface
+        style={[
+          styles.card,
+          { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+        ]}
+        elevation={1}
+      >
+        <SectionHeader title={t("profile.accountDetails")} />
 
         <TextInput
           label={t("auth.fullName")}
           value={fullName}
           onChangeText={setFullName}
           mode="outlined"
+          left={<TextInput.Icon icon="account-outline" />}
           testID="profile-fullname-input"
         />
         <TextInput
@@ -76,6 +103,7 @@ export function ProfileScreen() {
           value={phone}
           onChangeText={setPhone}
           mode="outlined"
+          left={<TextInput.Icon icon="phone-outline" />}
           testID="profile-phone-input"
         />
         {feedback ? (
@@ -88,17 +116,22 @@ export function ProfileScreen() {
             {errorMsg}
           </HelperText>
         ) : null}
-        <Button mode="contained" loading={saving} onPress={() => void handleSave()}>
+        <Button mode="contained" icon="content-save-outline" loading={saving} onPress={() => void handleSave()}>
           {t("profile.saveChanges")}
         </Button>
       </Surface>
 
-      <Surface style={styles.card} elevation={1}>
-        <Text variant="titleMedium" style={styles.bold}>
-          {t("profile.theme")}
-        </Text>
+      <Surface
+        style={[
+          styles.card,
+          { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+        ]}
+        elevation={1}
+      >
+        <SectionHeader title={t("profile.theme")} />
         <View style={styles.chipRow}>
           <Chip
+            icon="weather-sunny"
             selected={themeMode === "light"}
             onPress={() => void setThemeMode("light")}
             testID="theme-light-chip"
@@ -106,6 +139,7 @@ export function ProfileScreen() {
             {t("profile.lightMode")}
           </Chip>
           <Chip
+            icon="moon-waning-crescent"
             selected={themeMode === "dark"}
             onPress={() => void setThemeMode("dark")}
             testID="theme-dark-chip"
@@ -114,11 +148,10 @@ export function ProfileScreen() {
           </Chip>
         </View>
 
-        <Text variant="titleMedium" style={[styles.bold, styles.mt]}>
-          {t("profile.language")}
-        </Text>
+        <SectionHeader title={t("profile.language")} />
         <View style={styles.chipRow}>
           <Chip
+            icon="translate"
             selected={locale === "en"}
             onPress={() => void setLocale("en")}
             testID="locale-en-chip"
@@ -126,6 +159,7 @@ export function ProfileScreen() {
             {t("profile.english")}
           </Chip>
           <Chip
+            icon="translate"
             selected={locale === "az"}
             onPress={() => void setLocale("az")}
             testID="locale-az-chip"
@@ -137,6 +171,7 @@ export function ProfileScreen() {
 
       <Button
         mode="outlined"
+        icon="logout"
         textColor={theme.colors.error}
         onPress={() => void handleLogout()}
         testID="profile-logout-btn"
@@ -148,10 +183,19 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 16 },
-  heading: { fontWeight: "700" },
-  card: { padding: 16, borderRadius: 14, gap: 10 },
+  container: { padding: 16, gap: 14, paddingBottom: 32 },
+  heading: { fontWeight: "800" },
+  heroCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 14,
+  },
+  heroInfo: { flex: 1, gap: 4 },
+  roleBadge: { alignSelf: "flex-start", marginTop: 2 },
+  card: { padding: 16, borderRadius: 18, borderWidth: 1, gap: 12 },
   bold: { fontWeight: "700" },
-  mt: { marginTop: 8 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

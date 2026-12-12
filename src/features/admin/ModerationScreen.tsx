@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { AvatarBadge } from "@/components/AvatarBadge";
 import { StatusChip } from "@/components/StatusChip";
 import type { Salon, User } from "@/types/models";
 import {
@@ -163,6 +164,7 @@ export function ModerationScreen() {
             renderItem={({ item }) => (
               <Card style={styles.card} testID={`admin-mod-user-${item.id}`}>
                 <Card.Content style={styles.rowBetween}>
+                  <AvatarBadge name={item.full_name} size={38} tone="neutral" />
                   <View style={styles.flex}>
                     <Text variant="titleMedium" style={styles.bold}>
                       {item.full_name}

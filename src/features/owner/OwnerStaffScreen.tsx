@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { AvatarBadge } from "@/components/AvatarBadge";
 import { shiftSchema, timeOffSchema } from "@/features/staff/schemas";
 import type { TimeOffType } from "@/types/enums";
 import type { Service, StaffProfile } from "@/types/models";
@@ -274,9 +275,25 @@ export function OwnerStaffScreen() {
       ) : null}
 
       {activeSalon ? (
-        <Surface style={styles.inviteCard} elevation={1}>
-          <Text variant="labelLarge">{t("owner.inviteCodeCard")}</Text>
-          <Text variant="titleLarge" style={styles.codeText} testID="owner-invite-code-text">
+        <Surface
+          style={[
+            styles.inviteCard,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.primary,
+              borderWidth: 1,
+            },
+          ]}
+          elevation={1}
+        >
+          <Text variant="labelLarge" style={{ color: theme.colors.primary, fontWeight: "700" }}>
+            {t("owner.inviteCodeCard")}
+          </Text>
+          <Text
+            variant="titleLarge"
+            style={[styles.codeText, { color: theme.colors.primary }]}
+            testID="owner-invite-code-text"
+          >
             {activeSalon.invite_code ?? "—"}
           </Text>
           <View style={styles.actions}>
@@ -327,6 +344,7 @@ export function OwnerStaffScreen() {
             <Card style={styles.card} testID={`owner-staff-${item.id}`}>
               <Card.Content style={styles.cardBody}>
                 <View style={styles.rowBetween}>
+                  <AvatarBadge name={item.full_name} size={38} tone="secondary" />
                   <View style={styles.flex}>
                     <Text variant="titleMedium" style={styles.bold}>
                       {item.full_name}

@@ -1,11 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button, HelperText, Surface, Text, TextInput, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { useAuthStore } from "@/store/authStore";
 import { joinSalonSchema, type JoinSalonFormValues } from "./schemas";
 import { useJoinSalonMutation } from "./useStaff";
 
@@ -13,6 +15,8 @@ export function JoinSalonScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const joinMutation = useJoinSalonMutation();
+  const refreshUser = useAuthStore((s) => s.refreshUser);
+  const [refreshing, setRefreshing] = useState(false);
 
   const {
     control,
@@ -39,12 +43,30 @@ export function JoinSalonScreen() {
     }
   };
 
+  const handleRefreshStatus = async () => {
+    setRefreshing(true);
+    try {
+      await refreshUser();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
     <ScrollView
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={styles.container}
     >
-      <Surface style={styles.card} elevation={1}>
+      <Surface
+        style={[
+          styles.card,
+          { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+        ]}
+        elevation={2}
+      >
+        <View style={[styles.badgeCircle, { backgroundColor: theme.colors.primaryContainer }]}>
+          <MaterialCommunityIcons name="key-variant" size={26} color={theme.colors.primary} />
+        </View>
         <Text variant="headlineSmall" style={styles.title}>
           {t("staff.joinTitle")}
         </Text>
@@ -68,6 +90,7 @@ export function JoinSalonScreen() {
                 onChangeText={onChange}
                 autoCapitalize="characters"
                 mode="outlined"
+                left={<TextInput.Icon icon="ticket-confirmation-outline" />}
                 testID="invite-code-input"
               />
               {errors.invite_code ? (
@@ -88,6 +111,7 @@ export function JoinSalonScreen() {
               value={value ?? ""}
               onChangeText={onChange}
               mode="outlined"
+              left={<TextInput.Icon icon="scissors-cutting" />}
               testID="join-specialization-input"
             />
           )}
@@ -117,6 +141,16 @@ export function JoinSalonScreen() {
         >
           {t("staff.joinButton")}
         </Button>
+
+        <Button
+          mode="outlined"
+          icon="refresh"
+          loading={refreshing}
+          onPress={() => void handleRefreshStatus()}
+          testID="refresh-staff-status-btn"
+        >
+          {t("staff.refreshStatus")}
+        </Button>
       </Surface>
     </ScrollView>
   );
@@ -124,6 +158,14 @@ export function JoinSalonScreen() {
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, padding: 16, justifyContent: "center" },
-  card: { padding: 20, borderRadius: 16, gap: 12 },
-  title: { fontWeight: "700" },
+  card: { padding: 22, borderRadius: 22, borderWidth: 1, gap: 12 },
+  badgeCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  title: { fontWeight: "800" },
 });

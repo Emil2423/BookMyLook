@@ -1,4 +1,4 @@
-import axios from "axios";
+import { isAxiosError } from "axios";
 
 export interface ApiError {
   status: number;
@@ -18,7 +18,7 @@ export function normalizeApiError(error: unknown): ApiError {
     return error as ApiError;
   }
 
-  if (axios.isAxiosError(error)) {
+  if (isAxiosError(error)) {
     const status = error.response?.status ?? 0;
     const data = error.response?.data as Record<string, unknown> | undefined;
     const fieldErrors: Record<string, string[]> = {};

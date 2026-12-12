@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { FlatList, ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Button, Chip, Searchbar, Text, useTheme } from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { ActivityIndicator, Button, Chip, Searchbar, Surface, Text, useTheme } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/EmptyState";
@@ -20,7 +21,7 @@ import {
   useUnreadNotificationsCount,
 } from "./useSalons";
 
-const GENDER_OPTIONS: Array<GenderType | "ALL"> = ["ALL", "MEN", "WOMEN", "UNISEX"];
+const GENDER_OPTIONS: (GenderType | "ALL")[] = ["ALL", "MEN", "WOMEN", "UNISEX"];
 
 export function ExploreScreen() {
   const { t } = useTranslation();
@@ -44,28 +45,57 @@ export function ExploreScreen() {
     }
   };
 
+  const activeFilterCount = [
+    filters.city,
+    filters.min_price,
+    filters.max_price,
+    filters.min_rating,
+    filters.radius_km,
+  ].filter((v) => v !== undefined && v !== "").length;
+
   const apiErr = salonsQuery.error ? normalizeApiError(salonsQuery.error).message : null;
   const salons = salonsQuery.data ?? [];
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={[styles.brand, { color: theme.colors.primary }]}>
-          {t("common.appName")}
-        </Text>
+        <View>
+          <Text variant="headlineSmall" style={[styles.brand, { color: theme.colors.primary }]}>
+            {t("common.appName")}
+          </Text>
+          <View style={styles.cityRow}>
+            <MaterialCommunityIcons
+              name="map-marker-radius-outline"
+              size={14}
+              color={theme.colors.secondary}
+            />
+            <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              Baku · {salons.length} {t("explore.listView").toLowerCase()}
+            </Text>
+          </View>
+        </View>
         <NotificationsBell
           unreadCount={unreadQuery.data ?? 0}
           onPress={() => router.push("/(customer)/notifications")}
         />
       </View>
 
-      <Searchbar
-        placeholder={t("explore.searchPlaceholder")}
-        value={filters.search ?? ""}
-        onChangeText={(text) => setFilters((prev) => ({ ...prev, search: text }))}
-        style={styles.search}
-        testID="explore-search-input"
-      />
+      <Surface
+        style={[
+          styles.searchWrap,
+          { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+        ]}
+        elevation={1}
+      >
+        <Searchbar
+          placeholder={t("explore.searchPlaceholder")}
+          value={filters.search ?? ""}
+          onChangeText={(text) => setFilters((prev) => ({ ...prev, search: text }))}
+          style={[styles.search, { backgroundColor: "transparent" }]}
+          elevation={0}
+          testID="explore-search-input"
+        />
+      </Surface>
 
       <ScrollView
         horizontal
@@ -103,12 +133,14 @@ export function ExploreScreen() {
       <View style={styles.toolbar}>
         <Button
           compact
-          mode="outlined"
+          mode={activeFilterCount > 0 ? "contained-tonal" : "outlined"}
           icon="tune"
           onPress={() => setFilterModalVisible(true)}
           testID="open-filters-btn"
         >
-          {t("common.filter")}
+          {activeFilterCount > 0
+            ? `${t("common.filter")} (${activeFilterCount})`
+            : t("common.filter")}
         </Button>
         <Button
           compact
@@ -122,7 +154,7 @@ export function ExploreScreen() {
         </Button>
         <Button
           compact
-          mode="outlined"
+          mode={viewMode === "map" ? "contained-tonal" : "outlined"}
           icon={viewMode === "list" ? "map-outline" : "format-list-bulleted"}
           onPress={() => setViewMode((m) => (m === "list" ? "map" : "list"))}
           testID="toggle-map-view"
@@ -131,7 +163,8 @@ export function ExploreScreen() {
         </Button>
       </View>
 
-      <ErrorBanner message={locError ?? apiErr} onRetry={() => void salonsQuery.refetch()} />
+      <ErrorBanner message={locError} />
+      <ErrorBanner message={apiErr} onRetry={() => void salonsQuery.refetch()} />
 
       {salonsQuery.isLoading ? (
         <ActivityIndicator size="large" style={styles.loader} />
@@ -159,7 +192,11 @@ export function ExploreScreen() {
             />
           )}
           ListEmptyComponent={
-            <EmptyState title={t("explore.emptyTitle")} subtitle={t("explore.emptySubtitle")} />
+            <EmptyState
+              icon="store-search-outline"
+              title={t("explore.emptyTitle")}
+              subtitle={t("explore.emptySubtitle")}
+            />
           }
         />
       )}
@@ -180,12 +217,14 @@ export function ExploreScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  brand: { fontWeight: "800" },
-  search: { marginVertical: 10 },
-  chipsScroll: { maxHeight: 44, marginBottom: 8 },
-  chipsRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
+  brand: { fontWeight: "800", letterSpacing: 0.2 },
+  cityRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  searchWrap: { borderRadius: 16, borderWidth: 1, marginBottom: 10 },
+  search: { height: 48 },
+  chipsScroll: { minHeight: 44, maxHeight: 48, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
+  chipsRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 2 },
   toolbar: { flexDirection: "row", gap: 8, marginBottom: 10, flexWrap: "wrap" },
   loader: { marginTop: 40 },
-  listContent: { paddingBottom: 24 },
+  listContent: { paddingBottom: 28 },
 });

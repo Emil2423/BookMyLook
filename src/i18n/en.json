@@ -259,7 +259,8 @@
     "reason": "Reason",
     "portfolioEmpty": "No portfolio photos uploaded yet.",
     "caption": "Caption (optional)",
-    "uploadPhoto": "Upload Portfolio Photo"
+    "uploadPhoto": "Upload Portfolio Photo",
+    "refreshStatus": "Refresh Status"
   },
   "owner": {
     "emptySalonTitle": "No Salon Registered Yet",
@@ -310,7 +311,8 @@
     "unpaidRevenue": "Pending Payment",
     "totalAppointments": "Appointments",
     "peakHours": "Peak Booking Hours",
-    "topStaff": "Top Performing Staff"
+    "topStaff": "Top Performing Staff",
+    "quickActions": "Quick Shortcuts"
   },
   "admin": {
     "approvalsTitle": "Salon Approvals",

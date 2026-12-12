@@ -1,8 +1,8 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Text } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import { genderBadgeColors } from "@/theme/tokens";
+import { getGenderBadgeTone } from "@/theme/tokens";
 import type { GenderApplicability, GenderType } from "@/types/enums";
 
 interface GenderBadgeProps {
@@ -11,7 +11,8 @@ interface GenderBadgeProps {
 
 export function GenderBadge({ value }: GenderBadgeProps) {
   const { t } = useTranslation();
-  const tone = genderBadgeColors[value];
+  const theme = useTheme();
+  const tone = getGenderBadgeTone(value, theme.dark);
 
   return (
     <View
@@ -31,7 +32,7 @@ export function GenderBadge({ value }: GenderBadgeProps) {
 const styles = StyleSheet.create({
   pill: {
     alignSelf: "flex-start",
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,

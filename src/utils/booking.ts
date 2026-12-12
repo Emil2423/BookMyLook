@@ -13,7 +13,7 @@ export function toNumber(value: number | string | null | undefined): number {
 
 /** Computes cumulative estimated price and duration across selected services. */
 export function calculateBookingTotals(
-  services: Array<Pick<Service, "price" | "duration_minutes">>,
+  services: Pick<Service, "price" | "duration_minutes">[],
 ): { estimatedTotalPrice: number; totalDurationMinutes: number } {
   let priceCents = 0;
   let totalDurationMinutes = 0;

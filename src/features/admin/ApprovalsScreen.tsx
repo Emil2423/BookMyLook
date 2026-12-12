@@ -120,9 +120,12 @@ export function ApprovalsScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.bold}>
-          {t("admin.approvalsTitle")}
-        </Text>
+        <View style={styles.titleWrap}>
+          <Text variant="headlineSmall" style={styles.bold}>
+            {t("admin.approvalsTitle")}
+          </Text>
+          <Chip compact>{(salonsQuery.data ?? []).length}</Chip>
+        </View>
         <IconButton
           icon="cog-outline"
           onPress={() => router.push("/(admin)/profile")}
@@ -175,7 +178,7 @@ export function ApprovalsScreen() {
                 </Text>
 
                 {item.registration_certificate_url ? (
-                  <View style={styles.certWrap}>
+                  <View style={[styles.certWrap, { borderColor: theme.colors.outlineVariant }]}>
                     <Text variant="labelSmall">{t("owner.registrationCert")}</Text>
                     <Image
                       source={{ uri: item.registration_certificate_url }}
@@ -225,7 +228,9 @@ export function ApprovalsScreen() {
               </Card.Content>
             </Card>
           )}
-          ListEmptyComponent={<EmptyState title={t("admin.emptyQueue")} />}
+          ListEmptyComponent={
+            <EmptyState icon="shield-check-outline" title={t("admin.emptyQueue")} />
+          }
         />
       )}
 
@@ -267,15 +272,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 8,
   },
+  titleWrap: { flexDirection: "row", alignItems: "center", gap: 8 },
   bold: { fontWeight: "700" },
   filterStrip: { maxHeight: 42, marginBottom: 8 },
   chipRow: { gap: 8, alignItems: "center" },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 10 },
-  card: { borderRadius: 14, marginBottom: 8 },
+  card: { borderRadius: 16, marginBottom: 8 },
   cardBody: { gap: 8 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  certWrap: { gap: 4 },
+  certWrap: { gap: 6, padding: 8, borderRadius: 12, borderWidth: 1 },
   certImage: { width: "100%", height: 140, borderRadius: 10 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   dialogBody: { gap: 10 },

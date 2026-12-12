@@ -16,9 +16,11 @@ import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { AvatarBadge } from "@/components/AvatarBadge";
 import { SettlePaymentModal } from "@/components/SettlePaymentModal";
 import { StatusChip } from "@/components/StatusChip";
 import { usePreferencesStore } from "@/store/preferencesStore";
+import { getStatusBadgeTone } from "@/theme/tokens";
 import type { AppointmentStatus, PaymentMethod } from "@/types/enums";
 import type { Appointment } from "@/types/models";
 import { formatDateTime, formatPrice } from "@/utils/format";
@@ -168,13 +170,19 @@ export function OwnerCalendarScreen() {
             const isPaid = item.payment?.status === "PAID";
             const canSettle =
               !isPaid && item.status !== "CANCELLED" && item.status !== "NO_SHOW";
+            const customerName = item.customer_name ?? `Customer #${item.customer_id}`;
+            const accent = getStatusBadgeTone(item.status, theme.dark).text;
 
             return (
-              <Card style={styles.card} testID={`owner-appt-${item.id}`}>
+              <Card
+                style={[styles.card, { borderLeftWidth: 4, borderLeftColor: accent }]}
+                testID={`owner-appt-${item.id}`}
+              >
                 <Card.Content style={styles.cardBody}>
                   <View style={styles.rowBetween}>
-                    <Text variant="titleMedium" style={styles.title}>
-                      {item.customer_name ?? `Customer #${item.customer_id}`}
+                    <AvatarBadge name={customerName} size={34} tone="neutral" />
+                    <Text variant="titleMedium" style={[styles.title, { flex: 1 }]}>
+                      {customerName}
                     </Text>
                     <StatusChip status={item.status} domain="appointment" />
                   </View>

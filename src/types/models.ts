@@ -251,15 +251,15 @@ export interface OwnerAnalytics {
   unpaid_revenue: number | string;
   total_appointments: number;
   status_breakdown: Record<AppointmentStatus, number>;
-  revenue_series: Array<{ label: string; revenue: number | string; appointments: number }>;
-  peak_hours: Array<{ hour: string; count: number }>;
-  top_staff: Array<{
+  revenue_series: { label: string; revenue: number | string; appointments: number }[];
+  peak_hours: { hour: string; count: number }[];
+  top_staff: {
     staff_id: number;
     full_name: string;
     completed_count: number;
     revenue: number | string;
     avg_rating: number | string;
-  }>;
+  }[];
 }
 
 export interface PaginatedResponse<T> {

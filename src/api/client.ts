@@ -1,4 +1,4 @@
-import axios, { type AxiosAdapter, type InternalAxiosRequestConfig } from "axios";
+import { create, type AxiosAdapter, type InternalAxiosRequestConfig } from "axios";
 import { normalizeApiError } from "./errors";
 import { mockAdapter } from "./mock/adapter";
 
@@ -38,7 +38,7 @@ function resolveTransportAdapter(): AxiosAdapter | undefined {
   return isMockApiEnabled() ? mockAdapter : undefined;
 }
 
-export const apiClient = axios.create({
+export const apiClient = create({
   baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {

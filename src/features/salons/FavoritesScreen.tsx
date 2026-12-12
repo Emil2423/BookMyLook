@@ -1,6 +1,6 @@
 import React from "react";
 import { FlatList, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Chip, Text, useTheme } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/EmptyState";
@@ -20,9 +20,14 @@ export function FavoritesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Text variant="headlineSmall" style={styles.heading}>
-        {t("favorites.title")}
-      </Text>
+      <View style={styles.header}>
+        <Text variant="headlineSmall" style={styles.heading}>
+          {t("favorites.title")}
+        </Text>
+        <Chip compact icon="heart">
+          {items.length}
+        </Chip>
+      </View>
 
       <ErrorBanner
         message={query.error ? normalizeApiError(query.error).message : null}
@@ -50,7 +55,11 @@ export function FavoritesScreen() {
             ) : null
           }
           ListEmptyComponent={
-            <EmptyState title={t("favorites.emptyTitle")} subtitle={t("favorites.emptySubtitle")} />
+            <EmptyState
+              icon="heart-outline"
+              title={t("favorites.emptyTitle")}
+              subtitle={t("favorites.emptySubtitle")}
+            />
           }
         />
       )}
@@ -60,7 +69,8 @@ export function FavoritesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  heading: { fontWeight: "700", marginBottom: 12 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
+  heading: { fontWeight: "800" },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24 },
 });

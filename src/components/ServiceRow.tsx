@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
-import { Checkbox, Surface, Text, useTheme } from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Surface, Text, useTheme } from "react-native-paper";
 import { usePreferencesStore } from "@/store/preferencesStore";
 import type { Service } from "@/types/models";
 import { formatDuration, formatPrice } from "@/utils/format";
@@ -17,18 +18,28 @@ export function ServiceRow({ service, selected, onToggle }: ServiceRowProps) {
   const locale = usePreferencesStore((s) => s.locale);
 
   return (
-    <TouchableOpacity onPress={onToggle} activeOpacity={0.8} testID={`service-row-${service.id}`}>
+    <TouchableOpacity
+      onPress={onToggle}
+      activeOpacity={0.82}
+      style={styles.touchWrap}
+      testID={`service-row-${service.id}`}
+    >
       <Surface
         style={[
           styles.row,
           {
             borderColor: selected ? theme.colors.primary : theme.colors.outlineVariant,
             backgroundColor: selected ? theme.colors.primaryContainer : theme.colors.surface,
+            borderLeftWidth: selected ? 4 : 1,
           },
         ]}
         elevation={0}
       >
-        <Checkbox status={selected ? "checked" : "unchecked"} onPress={onToggle} />
+        <MaterialCommunityIcons
+          name={selected ? "check-circle" : "plus-circle-outline"}
+          size={24}
+          color={selected ? theme.colors.primary : theme.colors.onSurfaceVariant}
+        />
         <View style={styles.info}>
           <View style={styles.titleRow}>
             <Text variant="titleSmall" style={styles.name}>
@@ -41,30 +52,46 @@ export function ServiceRow({ service, selected, onToggle }: ServiceRowProps) {
               {service.description}
             </Text>
           ) : null}
-          <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            {formatDuration(service.duration_minutes, locale)}
+          <View style={styles.durationRow}>
+            <MaterialCommunityIcons
+              name="clock-outline"
+              size={14}
+              color={theme.colors.onSurfaceVariant}
+            />
+            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              {formatDuration(service.duration_minutes, locale)}
+            </Text>
+          </View>
+        </View>
+        <View
+          style={[
+            styles.priceTag,
+            { backgroundColor: selected ? theme.colors.surface : theme.colors.surfaceVariant },
+          ]}
+        >
+          <Text variant="titleSmall" style={[styles.price, { color: theme.colors.primary }]}>
+            {formatPrice(service.price)}
           </Text>
         </View>
-        <Text variant="titleSmall" style={[styles.price, { color: theme.colors.primary }]}>
-          {formatPrice(service.price)}
-        </Text>
       </Surface>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
+  touchWrap: { marginBottom: 10 },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 12,
-    borderRadius: 12,
+    padding: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 8,
-    gap: 8,
+    gap: 10,
   },
   info: { flex: 1, gap: 4 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  name: { fontWeight: "600" },
-  price: { fontWeight: "700" },
+  name: { fontWeight: "700" },
+  durationRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  priceTag: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
+  price: { fontWeight: "800" },
 });
