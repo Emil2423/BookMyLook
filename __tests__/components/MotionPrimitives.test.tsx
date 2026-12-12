@@ -8,6 +8,7 @@ import {
   AnimatedHeartButton,
   AnimatedProgressBar,
   AnimatedTabIcon,
+  AppTabBar,
   BookingCardSkeleton,
   FadeSlideIn,
   GlassSurface,
@@ -159,6 +160,85 @@ describe("Motion, Glass & Haptic Primitives", () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(
       Haptics.NotificationFeedbackType.Success,
     );
+  });
+
+  it("filters hidden routes and navigates on AppTabBar tab press with haptics", async () => {
+    const emit = jest.fn(() => ({ defaultPrevented: false }));
+    const navigateToTab = jest.fn();
+
+    const { getByTestId, queryByTestId, getByText } = await renderWithProviders(
+      <AppTabBar
+        state={{
+          index: 0,
+          routes: [
+            { key: "explore-key", name: "explore" },
+            { key: "bookings-key", name: "bookings" },
+            { key: "salon-hidden-key", name: "salon/[id]" },
+            { key: "profile-hidden-key", name: "profile" },
+          ],
+        }}
+        descriptors={{
+          "explore-key": {
+            options: {
+              title: "Explore",
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="compass"
+                  inactiveName="compass-outline"
+                  color={color}
+                  size={size}
+                />
+              ),
+            },
+          },
+          "bookings-key": {
+            options: {
+              title: "Bookings",
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="calendar-check"
+                  inactiveName="calendar-check-outline"
+                  color={color}
+                  size={size}
+                />
+              ),
+            },
+          },
+          "salon-hidden-key": {
+            options: {
+              href: null,
+              title: "Hidden Salon",
+              tabBarIcon: () => <Text>HiddenHref</Text>,
+            },
+          },
+          "profile-hidden-key": {
+            options: {
+              title: "Hidden Display None",
+              tabBarItemStyle: { display: "none" },
+              tabBarIcon: () => <Text>HiddenDisplay</Text>,
+            },
+          },
+        }}
+        emitter={{ emit }}
+        navigateToTab={navigateToTab}
+      />,
+    );
+
+    expect(getByText("Explore")).toBeTruthy();
+    expect(getByText("Bookings")).toBeTruthy();
+    expect(queryByTestId("tab-salon/[id]")).toBeNull();
+    expect(queryByTestId("tab-profile")).toBeNull();
+
+    await fireEvent.press(getByTestId("tab-bookings"));
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith({
+      type: "tabPress",
+      target: "bookings-key",
+      canPreventDefault: true,
+    });
+    expect(navigateToTab).toHaveBeenCalledWith("bookings-key");
   });
 
   it("fires native haptics cleanly and safely no-ops on web", async () => {

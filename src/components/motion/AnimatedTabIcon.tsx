@@ -11,28 +11,43 @@ interface AnimatedTabIconProps {
   activeName: IconName;
   inactiveName: IconName;
   color: string;
-  size: number;
+  size?: number;
 }
 
-/** Bottom navigation tab icon with spring bounce and soft active pill highlight. */
+/** Fixed-dimension bottom tab icon with spring pop and soft active pill highlight. */
 export function AnimatedTabIcon({
   focused,
   activeName,
   inactiveName,
   color,
-  size,
+  size = 22,
 }: AnimatedTabIconProps) {
   const theme = useTheme();
-  const [scale] = useState(() => new Animated.Value(focused ? 1.06 : 1));
+  const [scale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (IS_TEST_ENV) return;
-    const anim = Animated.spring(scale, {
-      toValue: focused ? 1.08 : 1,
+    if (focused) {
+      scale.setValue(0.9);
+      const anim = Animated.sequence([
+        Animated.spring(scale, {
+          toValue: 1.08,
+          ...SPRING_BOUNCY,
+        }),
+        Animated.spring(scale, {
+          toValue: 1,
+          ...SPRING_BOUNCY,
+        }),
+      ]);
+      anim.start();
+      return () => anim.stop();
+    }
+    const reset = Animated.spring(scale, {
+      toValue: 1,
       ...SPRING_BOUNCY,
     });
-    anim.start();
-    return () => anim.stop();
+    reset.start();
+    return () => reset.stop();
   }, [focused, scale]);
 
   return (
@@ -42,7 +57,7 @@ export function AnimatedTabIcon({
         {
           backgroundColor: focused
             ? theme.dark
-              ? "rgba(250, 248, 245, 0.12)"
+              ? "rgba(250, 248, 245, 0.14)"
               : "rgba(17, 17, 19, 0.08)"
             : "transparent",
           transform: [{ scale }],
@@ -60,9 +75,9 @@ export function AnimatedTabIcon({
 
 const styles = StyleSheet.create({
   pill: {
-    paddingHorizontal: 14,
-    paddingVertical: 3,
-    borderRadius: 999,
+    width: 52,
+    height: 30,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
   },

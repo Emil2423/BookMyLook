@@ -1,18 +1,15 @@
 import React from "react";
 import { Tabs } from "expo-router";
 import { useTheme } from "react-native-paper";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { HeaderBackButton } from "@/components/HeaderBackButton";
 import { RoleGuard } from "@/components/RoleGuard";
-import { AnimatedTabIcon } from "@/components/motion";
-import { shadows } from "@/theme/tokens";
-import { triggerSelectionHaptic } from "@/utils/haptics";
+import { AnimatedTabIcon, AppTabBar } from "@/components/motion";
 
 export default function StaffLayout() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
 
   return (
     <RoleGuard allowedRoles={["STAFF"]}>
@@ -21,31 +18,11 @@ export default function StaffLayout() {
         edges={["top"]}
       >
         <Tabs
-          screenListeners={{
-            tabPress: () => {
-              void triggerSelectionHaptic();
-            },
-          }}
+          tabBar={(props) => <AppTabBar {...props} />}
           screenOptions={{
             headerShown: false,
             tabBarActiveTintColor: theme.colors.primary,
             tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
-            tabBarLabelStyle: {
-              fontSize: 11,
-              fontFamily: "PlusJakartaSans_600SemiBold",
-              lineHeight: 14,
-            },
-            tabBarStyle: [
-              shadows.sheet,
-              {
-                backgroundColor: theme.colors.surface,
-                borderTopColor: theme.colors.outlineVariant,
-                borderTopWidth: 1,
-                height: 66 + insets.bottom,
-                paddingTop: 6,
-                paddingBottom: Math.max(insets.bottom, 6),
-              },
-            ],
           }}
         >
           <Tabs.Screen

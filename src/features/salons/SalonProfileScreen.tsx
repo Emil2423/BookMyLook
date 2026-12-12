@@ -48,6 +48,12 @@ interface SalonProfileScreenProps {
 
 type SectionKey = "services" | "specialists" | "hours" | "reviews";
 
+interface ScrollTarget {
+  scrollTo?: (opts: { y?: number; animated?: boolean }) => void;
+  getNode?: () => ScrollTarget | null | undefined;
+  getScrollableNode?: () => { scrollTo?: (opts: { top?: number; behavior?: "smooth" | "auto" }) => void } | null | undefined;
+}
+
 export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -72,8 +78,10 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
     return d === 0 ? 6 : d - 1;
   });
 
-  const scrollRef = useRef<{ scrollTo?: (opts: { y?: number; animated?: boolean }) => void } | null>(null);
+  const scrollRef = useRef<ScrollTarget | null>(null);
   const sectionYRef = useRef<Partial<Record<SectionKey, number>>>({});
+  const isProgrammaticScrollRef = useRef(false);
+  const programmaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scrollY] = useState(() => new Animated.Value(0));
   const [stickyAnim] = useState(() => new Animated.Value(IS_TEST_ENV ? 1 : 0));
 
@@ -82,6 +90,29 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
       setSalon(salonId);
     }
   }, [salonId, setSalon]);
+
+  useEffect(() => {
+    const subId = scrollY.addListener(({ value }) => {
+      if (isProgrammaticScrollRef.current) return;
+      const y = value + 40;
+      const ordered: SectionKey[] = ["reviews", "hours", "specialists", "services"];
+      let matched: SectionKey = "services";
+      for (const key of ordered) {
+        const offset = sectionYRef.current[key];
+        if (offset !== undefined && y >= offset) {
+          matched = key;
+          break;
+        }
+      }
+      setActiveSection((prev) => (prev === matched ? prev : matched));
+    });
+    return () => {
+      scrollY.removeListener(subId);
+      if (programmaticTimerRef.current) {
+        clearTimeout(programmaticTimerRef.current);
+      }
+    };
+  }, [scrollY]);
 
   const hasSelection = selectedServices.length > 0;
   useEffect(() => {
@@ -140,9 +171,25 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
 
   const scrollToSection = (key: SectionKey) => {
     setActiveSection(key);
+    if (!IS_TEST_ENV) {
+      isProgrammaticScrollRef.current = true;
+      if (programmaticTimerRef.current) {
+        clearTimeout(programmaticTimerRef.current);
+      }
+      programmaticTimerRef.current = setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 450);
+    }
     const targetY = sectionYRef.current[key];
     if (targetY !== undefined) {
-      scrollRef.current?.scrollTo?.({ y: Math.max(0, targetY - 12), animated: true });
+      const y = Math.max(0, targetY - 12);
+      const raw = scrollRef.current;
+      const node = raw?.getNode?.() ?? raw;
+      if (typeof node?.scrollTo === "function") {
+        node.scrollTo({ y, animated: true });
+      } else {
+        node?.getScrollableNode?.()?.scrollTo?.({ top: y, behavior: "smooth" });
+      }
     }
   };
 
@@ -163,6 +210,7 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
       <ResponsiveContainer maxWidth={780} fill>
         <Animated.ScrollView
           ref={scrollRef as never}
+          testID="salon-profile-scroll"
           contentContainerStyle={styles.scrollContent}
           scrollEventThrottle={16}
           onScroll={Animated.event(
@@ -312,6 +360,7 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
                     haptic="selection"
                     scaleTo={0.95}
                     onPress={() => scrollToSection(tabItem.key)}
+                    testID={`section-tab-${tabItem.key}`}
                   >
                     <View
                       style={[
@@ -340,52 +389,162 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
             </ScrollView>
           </View>
 
-          <FadeSlideIn delay={60} distance={12}>
-            <View
-              onLayout={(e) => {
-                sectionYRef.current.services = e.nativeEvent.layout.y;
-              }}
-              style={[
-                styles.blockSection,
-                shadows.card,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.outlineVariant,
-                },
-              ]}
-            >
-              <SectionHeader title={t("salon.services")} />
-              {(salon.services ?? []).map((svc) => (
-                <ServiceRow
-                  key={svc.id}
-                  service={svc}
-                  selected={selectedServices.some((s) => s.id === svc.id)}
-                  onToggle={() => toggleService(svc, salon.staff)}
-                />
-              ))}
-            </View>
-          </FadeSlideIn>
+          <View
+            testID="salon-section-services"
+            onLayout={(e) => {
+              sectionYRef.current.services = e.nativeEvent.layout.y;
+            }}
+          >
+            <FadeSlideIn delay={60} distance={12}>
+              <View
+                style={[
+                  styles.blockSection,
+                  shadows.card,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+              >
+                <SectionHeader title={t("salon.services")} />
+                {(salon.services ?? []).map((svc) => (
+                  <ServiceRow
+                    key={svc.id}
+                    service={svc}
+                    selected={selectedServices.some((s) => s.id === svc.id)}
+                    onToggle={() => toggleService(svc, salon.staff)}
+                  />
+                ))}
+              </View>
+            </FadeSlideIn>
+          </View>
 
-          <FadeSlideIn delay={110} distance={12}>
-            <View
-              onLayout={(e) => {
-                sectionYRef.current.specialists = e.nativeEvent.layout.y;
-              }}
-              style={styles.section}
-            >
-              <SectionHeader title={t("salon.specialists")} />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                {(salon.staff ?? []).map((sp) => (
-                  <ScalePressable
-                    key={sp.id}
-                    haptic="light"
-                    scaleTo={0.96}
-                    onPress={() => setPortfolioStaff(sp)}
-                    testID={`staff-card-${sp.id}`}
-                  >
+          <View
+            testID="salon-section-specialists"
+            onLayout={(e) => {
+              sectionYRef.current.specialists = e.nativeEvent.layout.y;
+            }}
+          >
+            <FadeSlideIn delay={110} distance={12}>
+              <View style={styles.section}>
+                <SectionHeader title={t("salon.specialists")} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {(salon.staff ?? []).map((sp) => (
+                    <ScalePressable
+                      key={sp.id}
+                      haptic="light"
+                      scaleTo={0.96}
+                      onPress={() => setPortfolioStaff(sp)}
+                      testID={`staff-card-${sp.id}`}
+                    >
+                      <View
+                        style={[
+                          styles.staffTile,
+                          shadows.card,
+                          {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outlineVariant,
+                          },
+                        ]}
+                      >
+                        <AvatarBadge name={sp.full_name} size={44} tone="primary" />
+                        <Text
+                          variant="titleSmall"
+                          style={[styles.semi, { color: theme.colors.onSurface }]}
+                          numberOfLines={1}
+                        >
+                          {sp.full_name}
+                        </Text>
+                        <Text
+                          variant="bodySmall"
+                          numberOfLines={2}
+                          style={{ color: theme.colors.onSurfaceVariant }}
+                        >
+                          {sp.specialization}
+                        </Text>
+                        <View style={styles.staffFooter}>
+                          <StarRating rating={sp.avg_rating} />
+                          <Text
+                            variant="labelSmall"
+                            style={{ color: theme.colors.secondary, fontFamily: fontFamilies.semiBold }}
+                          >
+                            {t("salon.viewWork")} →
+                          </Text>
+                        </View>
+                      </View>
+                    </ScalePressable>
+                  ))}
+                </ScrollView>
+              </View>
+            </FadeSlideIn>
+          </View>
+
+          <View
+            testID="salon-section-hours"
+            onLayout={(e) => {
+              sectionYRef.current.hours = e.nativeEvent.layout.y;
+            }}
+          >
+            <FadeSlideIn delay={150} distance={12}>
+              <View
+                style={[
+                  styles.blockSection,
+                  shadows.card,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+              >
+                <SectionHeader title={t("salon.operatingHours")} />
+                {(salon.operating_hours ?? []).map((oh) => {
+                  const isToday = oh.day_of_week === todayDow;
+                  return (
                     <View
+                      key={oh.id}
                       style={[
-                        styles.staffTile,
+                        styles.hourRow,
+                        isToday ? { backgroundColor: theme.colors.secondaryContainer, borderRadius: 10 } : null,
+                      ]}
+                    >
+                      <Text
+                        variant="bodyMedium"
+                        style={isToday ? [styles.semi, { color: theme.colors.onSurface }] : undefined}
+                      >
+                        {t(`common.days.${oh.day_of_week}`)}
+                      </Text>
+                      <Text
+                        variant="bodyMedium"
+                        style={isToday ? [styles.semi, { color: theme.colors.secondary }] : undefined}
+                      >
+                        {oh.is_closed ? t("common.closed") : `${oh.open_time} – ${oh.close_time}`}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </FadeSlideIn>
+          </View>
+
+          <View
+            testID="salon-section-reviews"
+            onLayout={(e) => {
+              sectionYRef.current.reviews = e.nativeEvent.layout.y;
+            }}
+          >
+            <FadeSlideIn delay={190} distance={12}>
+              <View style={styles.section}>
+                <SectionHeader title={t("salon.reviews")} />
+                {reviews.length === 0 ? (
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {t("salon.noReviews")}
+                  </Text>
+                ) : (
+                  reviews.map((rev) => (
+                    <View
+                      key={rev.id}
+                      style={[
+                        styles.reviewRow,
                         shadows.card,
                         {
                           backgroundColor: theme.colors.surface,
@@ -393,130 +552,32 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
                         },
                       ]}
                     >
-                      <AvatarBadge name={sp.full_name} size={44} tone="primary" />
-                      <Text
-                        variant="titleSmall"
-                        style={[styles.semi, { color: theme.colors.onSurface }]}
-                        numberOfLines={1}
-                      >
-                        {sp.full_name}
-                      </Text>
-                      <Text
-                        variant="bodySmall"
-                        numberOfLines={2}
-                        style={{ color: theme.colors.onSurfaceVariant }}
-                      >
-                        {sp.specialization}
-                      </Text>
-                      <View style={styles.staffFooter}>
-                        <StarRating rating={sp.avg_rating} />
-                        <Text
-                          variant="labelSmall"
-                          style={{ color: theme.colors.secondary, fontFamily: fontFamilies.semiBold }}
-                        >
-                          {t("salon.viewWork")} →
-                        </Text>
+                      <View style={styles.reviewHeader}>
+                        <View style={styles.reviewerRow}>
+                          <AvatarBadge name={rev.customer_name ?? "Customer"} size={32} tone="neutral" />
+                          <Text variant="labelLarge" style={styles.semi}>
+                            {rev.customer_name ?? "Customer"}
+                          </Text>
+                        </View>
+                        <StarRating rating={rev.rating} />
                       </View>
+                      <Text variant="bodyMedium">{rev.comment}</Text>
+                      {rev.photos.length > 0 ? (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.revPhotos}>
+                          {rev.photos.map((p) => {
+                            const revSrc = resolveImageSource(p.image_url);
+                            return revSrc ? (
+                              <Image key={p.id} source={revSrc} style={styles.revImg} resizeMode="cover" />
+                            ) : null;
+                          })}
+                        </ScrollView>
+                      ) : null}
                     </View>
-                  </ScalePressable>
-                ))}
-              </ScrollView>
-            </View>
-          </FadeSlideIn>
-
-          <FadeSlideIn delay={150} distance={12}>
-            <View
-              onLayout={(e) => {
-                sectionYRef.current.hours = e.nativeEvent.layout.y;
-              }}
-              style={[
-                styles.blockSection,
-                shadows.card,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.outlineVariant,
-                },
-              ]}
-            >
-              <SectionHeader title={t("salon.operatingHours")} />
-              {(salon.operating_hours ?? []).map((oh) => {
-                const isToday = oh.day_of_week === todayDow;
-                return (
-                  <View
-                    key={oh.id}
-                    style={[
-                      styles.hourRow,
-                      isToday ? { backgroundColor: theme.colors.secondaryContainer, borderRadius: 10 } : null,
-                    ]}
-                  >
-                    <Text
-                      variant="bodyMedium"
-                      style={isToday ? [styles.semi, { color: theme.colors.onSurface }] : undefined}
-                    >
-                      {t(`common.days.${oh.day_of_week}`)}
-                    </Text>
-                    <Text
-                      variant="bodyMedium"
-                      style={isToday ? [styles.semi, { color: theme.colors.secondary }] : undefined}
-                    >
-                      {oh.is_closed ? t("common.closed") : `${oh.open_time} – ${oh.close_time}`}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          </FadeSlideIn>
-
-          <FadeSlideIn delay={190} distance={12}>
-            <View
-              onLayout={(e) => {
-                sectionYRef.current.reviews = e.nativeEvent.layout.y;
-              }}
-              style={styles.section}
-            >
-              <SectionHeader title={t("salon.reviews")} />
-              {reviews.length === 0 ? (
-                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                  {t("salon.noReviews")}
-                </Text>
-              ) : (
-                reviews.map((rev) => (
-                  <View
-                    key={rev.id}
-                    style={[
-                      styles.reviewRow,
-                      shadows.card,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.outlineVariant,
-                      },
-                    ]}
-                  >
-                    <View style={styles.reviewHeader}>
-                      <View style={styles.reviewerRow}>
-                        <AvatarBadge name={rev.customer_name ?? "Customer"} size={32} tone="neutral" />
-                        <Text variant="labelLarge" style={styles.semi}>
-                          {rev.customer_name ?? "Customer"}
-                        </Text>
-                      </View>
-                      <StarRating rating={rev.rating} />
-                    </View>
-                    <Text variant="bodyMedium">{rev.comment}</Text>
-                    {rev.photos.length > 0 ? (
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.revPhotos}>
-                        {rev.photos.map((p) => {
-                          const revSrc = resolveImageSource(p.image_url);
-                          return revSrc ? (
-                            <Image key={p.id} source={revSrc} style={styles.revImg} resizeMode="cover" />
-                          ) : null;
-                        })}
-                      </ScrollView>
-                    ) : null}
-                  </View>
-                ))
-              )}
-            </View>
-          </FadeSlideIn>
+                  ))
+                )}
+              </View>
+            </FadeSlideIn>
+          </View>
         </Animated.ScrollView>
 
         {hasSelection ? (
