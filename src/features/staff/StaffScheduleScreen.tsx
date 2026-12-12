@@ -89,19 +89,27 @@ export function StaffScheduleScreen() {
 
   const handleConfirmDecline = async () => {
     if (!declineTarget) return;
-    await statusMutation.mutateAsync({
-      appointmentId: declineTarget.id,
-      status: "CANCELLED",
-      reason: declineReason.trim() || undefined,
-    });
-    setDeclineTarget(null);
-    setDeclineReason("");
+    try {
+      await statusMutation.mutateAsync({
+        appointmentId: declineTarget.id,
+        status: "CANCELLED",
+        reason: declineReason.trim() || undefined,
+      });
+      setDeclineTarget(null);
+      setDeclineReason("");
+    } catch {
+      // Error surfaced inside dialog and ErrorBanner
+    }
   };
 
   const handleConfirmSettle = async (method: PaymentMethod) => {
     if (!settleTarget) return;
-    await settleMutation.mutateAsync({ appointmentId: settleTarget.id, method });
-    setSettleTarget(null);
+    try {
+      await settleMutation.mutateAsync({ appointmentId: settleTarget.id, method });
+      setSettleTarget(null);
+    } catch {
+      // Error surfaced via settleMutation.error
+    }
   };
 
   return (
@@ -303,6 +311,9 @@ export function StaffScheduleScreen() {
         <Dialog visible={Boolean(declineTarget)} onDismiss={() => setDeclineTarget(null)}>
           <Dialog.Title>{t("staff.declineBooking")}</Dialog.Title>
           <Dialog.Content>
+            {statusMutation.error ? (
+              <ErrorBanner message={normalizeApiError(statusMutation.error).message} />
+            ) : null}
             <TextInput
               label={t("bookings.cancellationReason")}
               value={declineReason}

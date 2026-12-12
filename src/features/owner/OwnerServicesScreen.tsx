@@ -41,6 +41,7 @@ interface ServiceDialogBodyProps {
   initialService: Service | null;
   categories: ServiceCategory[];
   saving: boolean;
+  dialogError: string | null;
   onDismiss: () => void;
   onSave: (payload: {
     category_id: number;
@@ -57,6 +58,7 @@ function ServiceDialogBody({
   initialService,
   categories,
   saving,
+  dialogError,
   onDismiss,
   onSave,
 }: ServiceDialogBodyProps) {
@@ -120,6 +122,7 @@ function ServiceDialogBody({
         {initialService ? t("common.edit") : t("owner.addService")}
       </Dialog.Title>
       <Dialog.Content style={styles.dialogContent}>
+        <ErrorBanner message={dialogError} />
         <Text variant="labelLarge">{t("owner.category")}</Text>
         <View style={styles.chipRow}>
           {categories.map((cat) => (
@@ -260,14 +263,24 @@ export function OwnerServicesScreen() {
     duration_minutes: number;
     is_active: boolean;
   }) => {
-    if (editingService) {
-      await updateMutation.mutateAsync({ serviceId: editingService.id, payload });
-    } else {
-      await createMutation.mutateAsync(payload);
+    try {
+      if (editingService) {
+        await updateMutation.mutateAsync({ serviceId: editingService.id, payload });
+      } else {
+        await createMutation.mutateAsync(payload);
+      }
+      setDialogOpen(false);
+      setEditingService(null);
+    } catch {
+      // Normalized error displayed inside dialog and ErrorBanner
     }
-    setDialogOpen(false);
-    setEditingService(null);
   };
+
+  const dialogErr = createMutation.error
+    ? normalizeApiError(createMutation.error).message
+    : updateMutation.error
+      ? normalizeApiError(updateMutation.error).message
+      : null;
 
   const apiErr = servicesQuery.error
     ? normalizeApiError(servicesQuery.error).message
@@ -359,6 +372,7 @@ export function OwnerServicesScreen() {
               initialService={editingService}
               categories={categoriesQuery.data ?? []}
               saving={createMutation.isPending || updateMutation.isPending}
+              dialogError={dialogErr}
               onDismiss={() => setDialogOpen(false)}
               onSave={handleSave}
             />

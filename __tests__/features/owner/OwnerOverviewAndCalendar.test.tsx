@@ -176,5 +176,12 @@ describe("OwnerOverviewAndCalendar", () => {
     await waitFor(() => {
       expect(paySpy).toHaveBeenCalledWith(1, 1, "CASH");
     });
+
+    // Owner can also cancel a CONFIRMED booking (#2)
+    await fireEvent.press(getByTestId("owner-decline-appt-2"));
+    await fireEvent.press(getByTestId("confirm-owner-decline-dialog"));
+    await waitFor(() => {
+      expect(statusSpy).toHaveBeenCalledWith(1, 2, { status: "CANCELLED", reason: undefined });
+    });
   });
 });

@@ -34,9 +34,13 @@ export function RegisterScreen() {
   });
 
   const onSubmit = async (values: RegisterFormValues) => {
-    const role = await registerMutation.mutateAsync(values);
-    if (role) {
-      router.replace(roleHomeRoute(role) as never);
+    try {
+      const role = await registerMutation.mutateAsync(values);
+      if (role) {
+        router.replace(roleHomeRoute(role) as never);
+      }
+    } catch {
+      // Normalized error displayed via registerMutation.error
     }
   };
 

@@ -32,11 +32,13 @@ type ModerationTarget =
 function ModerationDialogBody({
   target,
   saving,
+  dialogError,
   onDismiss,
   onConfirm,
 }: {
   target: ModerationTarget;
   saving: boolean;
+  dialogError: string | null;
   onDismiss: () => void;
   onConfirm: (reason: string) => Promise<void>;
 }) {
@@ -58,6 +60,7 @@ function ModerationDialogBody({
         {isSuspending ? t("admin.suspend") : t("admin.reactivate")}
       </Dialog.Title>
       <Dialog.Content style={styles.dialogBody}>
+        <ErrorBanner message={dialogError} />
         <Text variant="bodyMedium">{label}</Text>
         <TextInput
           label={t("admin.reasonLabel")}
@@ -105,20 +108,24 @@ export function ModerationScreen() {
 
   const handleConfirm = async (reason: string) => {
     if (!target) return;
-    if (target.kind === "user") {
-      await moderateUser.mutateAsync({
-        userId: target.user.id,
-        is_active: target.nextActive,
-        reason: reason || undefined,
-      });
-    } else {
-      await reviewSalon.mutateAsync({
-        salonId: target.salon.id,
-        status: target.nextStatus,
-        admin_note: reason || undefined,
-      });
+    try {
+      if (target.kind === "user") {
+        await moderateUser.mutateAsync({
+          userId: target.user.id,
+          is_active: target.nextActive,
+          reason: reason || undefined,
+        });
+      } else {
+        await reviewSalon.mutateAsync({
+          salonId: target.salon.id,
+          status: target.nextStatus,
+          admin_note: reason || undefined,
+        });
+      }
+      setTarget(null);
+    } catch {
+      // Error surfaced via ErrorBanner
     }
-    setTarget(null);
   };
 
   return (
@@ -248,6 +255,13 @@ export function ModerationScreen() {
             <ModerationDialogBody
               target={target}
               saving={moderateUser.isPending || reviewSalon.isPending}
+              dialogError={
+                moderateUser.error
+                  ? normalizeApiError(moderateUser.error).message
+                  : reviewSalon.error
+                    ? normalizeApiError(reviewSalon.error).message
+                    : null
+              }
               onDismiss={() => setTarget(null)}
               onConfirm={handleConfirm}
             />

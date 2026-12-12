@@ -37,7 +37,7 @@ This document defines the canonical API contract between the **BookMyLook Expo/R
 | `POST` | `/auth/refresh/` | `{ refresh }` | `{ access, refresh? }` |
 | `GET` | `/auth/me/` | — | `User` (includes `staff_profile: StaffProfile \| null`) |
 | `PATCH` | `/auth/me/` | `{ full_name?, phone? }` | `User` |
-| `POST` | `/auth/device-tokens/` | `{ expo_push_token, platform }` (`ios \| android \| web`) | `DeviceToken` |
+| `POST` | `/auth/device-tokens/` | `{ expo_push_token, platform }` (`"IOS" \| "ANDROID"`) | `DeviceToken` |
 | `DELETE` | `/auth/device-tokens/` | Body/Query `expo_push_token` | `204 No Content` |
 
 ---
@@ -47,7 +47,7 @@ This document defines the canonical API contract between the **BookMyLook Expo/R
 | Method | Path | Params / Query | Response |
 |---|---|---|---|
 | `GET` | `/categories/` | — | `ServiceCategory[]` |
-| `GET` | `/salons/` | `search`, `city`, `gender_type`, `category_id`, `min_rating`, `min_price`, `max_price`, `lat`, `lng`, `radius_km`, `sort_by` (`rating \| price_asc \| distance \| newest`) | `Salon[]` (`APPROVED` only) |
+| `GET` | `/salons/` | `search`, `city`, `gender_type`, `category_id`, `min_rating`, `min_price`, `max_price`, `lat`, `lng`, `radius_km` | `Salon[]` (`APPROVED` only) |
 | `GET` | `/salons/{id}/` | — | `Salon` (with `operating_hours`, `photos`, `services`, `staff`) |
 | `GET` | `/salons/{id}/slots/` | `date` (`YYYY-MM-DD`), `service_ids` (comma-separated IDs), `staff_id?` | `TimeSlot[]` |
 | `GET` | `/salons/{id}/reviews/` | — | `Review[]` |
@@ -61,12 +61,12 @@ This document defines the canonical API contract between the **BookMyLook Expo/R
 | `GET` | `/appointments/` | JSON | `Appointment[]` |
 | `POST` | `/appointments/` | `{ salon_id, staff_id \| null, any_staff_requested, service_ids, start_datetime, customer_note? }` | `Appointment` (`status: "PENDING"`) or `409 Conflict` |
 | `GET` | `/appointments/{id}/voucher/` | JSON | `Appointment` |
-| `POST` | `/appointments/{id}/reschedule/` | `{ start_datetime, staff_id? }` | `Appointment` or `400` (<2h) / `409` |
+| `POST` | `/appointments/{id}/reschedule/` | `{ start_datetime, staff_id?, any_staff_requested? }` | `Appointment` or `400` (<2h) / `409` |
 | `POST` | `/appointments/{id}/cancel/` | `{ cancellation_reason? }` | `Appointment` or `400` (<2h) |
 | `GET` | `/favorites/` | JSON | `Favorite[]` |
 | `POST` | `/favorites/` | `{ salon_id }` | `201 Created` |
 | `DELETE` | `/favorites/{salonId}/` | JSON | `204 No Content` |
-| `POST` | `/reviews/` | JSON or `multipart/form-data` (`appointment_id`, `rating`, `comment`, `photos[]`) | `Review` (requires `COMPLETED` appointment without prior review) |
+| `POST` | `/reviews/` | JSON or `multipart/form-data` (`appointment_id`, `rating`, `comment`, `photos`) | `Review` (requires `COMPLETED` appointment without prior review) |
 | `GET` | `/notifications/` | JSON | `NotificationItem[]` |
 | `PATCH` | `/notifications/{id}/read/` | JSON | `NotificationItem` |
 | `POST` | `/notifications/read-all/` | JSON | `204 No Content` |

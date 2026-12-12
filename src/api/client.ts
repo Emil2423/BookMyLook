@@ -52,8 +52,14 @@ apiClient.interceptors.request.use((config) => {
     config.adapter = activeAdapter;
   }
 
+  const url = config.url ?? "";
+  const isAuthEndpoint =
+    url.includes("/auth/login") ||
+    url.includes("/auth/register") ||
+    url.includes("/auth/refresh");
+
   const token = authHooks.getAccessToken();
-  if (token && !config.headers.Authorization) {
+  if (token && !isAuthEndpoint && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;

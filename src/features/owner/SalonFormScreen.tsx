@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  ActivityIndicator,
   Button,
   Chip,
   HelperText,
@@ -19,7 +20,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { useLocation } from "@/hooks/useLocation";
 import type { GenderType } from "@/types/enums";
-import type { LocalFileAsset, SalonOperatingHour } from "@/types/models";
+import type { LocalFileAsset, Salon, SalonOperatingHour } from "@/types/models";
 import { salonFormSchema, type SalonFormValues } from "./schemas";
 import {
   useCreateSalonMutation,
@@ -43,16 +44,10 @@ function createDefaultHours(): HourDraft[] {
 
 const GENDER_TYPES: GenderType[] = ["MEN", "WOMEN", "UNISEX"];
 
-export function SalonFormScreen() {
+function SalonFormInner({ existingSalon }: { existingSalon: Salon | null }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ salonId?: string }>();
-  const editSalonId = params.salonId ? Number(params.salonId) : null;
-
-  const salonsQuery = useOwnerSalonsQuery();
-  const existingSalon =
-    editSalonId !== null ? (salonsQuery.data ?? []).find((s) => s.id === editSalonId) ?? null : null;
   const setSelectedSalonId = useOwnerStore((s) => s.setSelectedSalonId);
 
   const createSalon = useCreateSalonMutation();
@@ -67,6 +62,7 @@ export function SalonFormScreen() {
       : null,
   );
   const [certAssets, setCertAssets] = useState<LocalFileAsset[]>([]);
+  const [certError, setCertError] = useState<string | null>(null);
   const [coverAssets, setCoverAssets] = useState<LocalFileAsset[]>([]);
   const [galleryAssets, setGalleryAssets] = useState<LocalFileAsset[]>([]);
   const [hours, setHours] = useState<HourDraft[]>(() =>
@@ -119,30 +115,40 @@ export function SalonFormScreen() {
     uploadPhoto.isPending;
 
   const onSubmit = async (values: SalonFormValues) => {
-    const payload = {
-      ...values,
-      description: values.description?.trim() || undefined,
-      latitude: resolvedCoords?.lat,
-      longitude: resolvedCoords?.lng,
-      registration_certificate: certAssets[0],
-      cover_photo: coverAssets[0],
-    };
-
-    const saved = existingSalon
-      ? await updateSalon.mutateAsync({ salonId: existingSalon.id, payload })
-      : await createSalon.mutateAsync(payload);
-
-    await saveHours.mutateAsync({ salonId: saved.id, operatingHours: hours });
-
-    for (const asset of galleryAssets) {
-      await uploadPhoto.mutateAsync({ salonId: saved.id, image: asset });
+    if (!existingSalon && certAssets.length === 0) {
+      setCertError(t("owner.registrationCert"));
+      return;
     }
+    setCertError(null);
 
-    setSelectedSalonId(saved.id);
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/(owner)/overview");
+    try {
+      const payload = {
+        ...values,
+        description: values.description?.trim() || undefined,
+        latitude: resolvedCoords?.lat,
+        longitude: resolvedCoords?.lng,
+        registration_certificate: certAssets[0],
+        cover_photo: coverAssets[0],
+      };
+
+      const saved = existingSalon
+        ? await updateSalon.mutateAsync({ salonId: existingSalon.id, payload })
+        : await createSalon.mutateAsync(payload);
+
+      await saveHours.mutateAsync({ salonId: saved.id, operatingHours: hours });
+
+      for (const asset of galleryAssets) {
+        await uploadPhoto.mutateAsync({ salonId: saved.id, image: asset });
+      }
+
+      setSelectedSalonId(saved.id);
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace("/(owner)/overview");
+      }
+    } catch {
+      // Normalized error is surfaced via mutationErr ErrorBanner
     }
   };
 
@@ -152,7 +158,9 @@ export function SalonFormScreen() {
       ? normalizeApiError(updateSalon.error).message
       : saveHours.error
         ? normalizeApiError(saveHours.error).message
-        : null;
+        : uploadPhoto.error
+          ? normalizeApiError(uploadPhoto.error).message
+          : null;
 
   return (
     <ScrollView
@@ -345,9 +353,17 @@ export function SalonFormScreen() {
           label={t("owner.registrationCert")}
           assets={certAssets}
           multiple={false}
-          onChange={setCertAssets}
+          onChange={(next) => {
+            setCertAssets(next);
+            if (next.length > 0) setCertError(null);
+          }}
           testID="cert-picker"
         />
+        {certError ? (
+          <HelperText type="error" visible testID="cert-required-error">
+            {certError}
+          </HelperText>
+        ) : null}
         <ImageUploadField
           label={t("owner.coverPhoto")}
           assets={coverAssets}
@@ -416,7 +432,25 @@ export function SalonFormScreen() {
   );
 }
 
+export function SalonFormScreen() {
+  const params = useLocalSearchParams<{ salonId?: string }>();
+  const editSalonId = params.salonId ? Number(params.salonId) : null;
+  const salonsQuery = useOwnerSalonsQuery();
+
+  if (editSalonId !== null && salonsQuery.isLoading) {
+    return <ActivityIndicator size="large" style={styles.loader} />;
+  }
+
+  const existingSalon =
+    editSalonId !== null
+      ? (salonsQuery.data ?? []).find((s) => s.id === editSalonId) ?? null
+      : null;
+
+  return <SalonFormInner key={existingSalon?.id ?? "new"} existingSalon={existingSalon} />;
+}
+
 const styles = StyleSheet.create({
+  loader: { marginTop: 48 },
   container: { padding: 16, gap: 14, paddingBottom: 36 },
   title: { fontWeight: "700" },
   section: { padding: 14, borderRadius: 14, gap: 10 },

@@ -88,17 +88,25 @@ export function AvailabilityScreen() {
   }
 
   const onCreateShift = async (values: ShiftFormValues) => {
-    await createShift.mutateAsync(values);
+    try {
+      await createShift.mutateAsync(values);
+    } catch {
+      // Error surfaced via createShift.error
+    }
   };
 
   const onCreateTimeOff = async (values: TimeOffFormValues) => {
-    await createTimeOff.mutateAsync({
-      start_datetime: values.start_datetime.trim(),
-      end_datetime: values.end_datetime.trim(),
-      type: values.type,
-      reason: values.reason?.trim() || undefined,
-    });
-    timeOffForm.setValue("reason", "");
+    try {
+      await createTimeOff.mutateAsync({
+        start_datetime: values.start_datetime.trim(),
+        end_datetime: values.end_datetime.trim(),
+        type: values.type,
+        reason: values.reason?.trim() || undefined,
+      });
+      timeOffForm.setValue("reason", "");
+    } catch {
+      // Error surfaced via createTimeOff.error
+    }
   };
 
   const apiErr = shiftsQuery.error
@@ -107,9 +115,13 @@ export function AvailabilityScreen() {
       ? normalizeApiError(timeOffQuery.error).message
       : createShift.error
         ? normalizeApiError(createShift.error).message
-        : createTimeOff.error
-          ? normalizeApiError(createTimeOff.error).message
-          : null;
+        : deleteShift.error
+          ? normalizeApiError(deleteShift.error).message
+          : createTimeOff.error
+            ? normalizeApiError(createTimeOff.error).message
+            : deleteTimeOff.error
+              ? normalizeApiError(deleteTimeOff.error).message
+              : null;
 
   const shiftErr =
     shiftForm.formState.errors.end_time?.message ??

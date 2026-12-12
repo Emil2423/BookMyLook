@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 import { authApi } from "@/api/auth";
 import { configureAuthHooks } from "@/api/client";
+import { normalizeApiError } from "@/api/errors";
 import { setMockSessionToken } from "@/api/mock/adapter";
 import type { UserRole } from "@/types/enums";
 import type { User } from "@/types/models";
@@ -47,29 +48,34 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setSession: async ({ access, refresh, user }) => {
     setMockSessionToken(access);
-    await Promise.all([
-      persistSecure(ACCESS_TOKEN_KEY, access),
-      persistSecure(REFRESH_TOKEN_KEY, refresh),
-    ]);
-
     set({
       accessToken: access,
       refreshToken: refresh,
-      isAuthenticated: true,
     });
 
-    const resolvedUser = user
-      ? { ...user, role: normalizeRole(user.role) }
-      : await authApi.me();
+    try {
+      const resolvedUser = user
+        ? { ...user, role: normalizeRole(user.role) }
+        : await authApi.me();
 
-    await persistSecure(USER_CACHE_KEY, JSON.stringify(resolvedUser));
+      await Promise.all([
+        persistSecure(ACCESS_TOKEN_KEY, access),
+        persistSecure(REFRESH_TOKEN_KEY, refresh),
+        persistSecure(USER_CACHE_KEY, JSON.stringify(resolvedUser)),
+      ]);
 
-    set({
-      user: resolvedUser,
-      role: normalizeRole(resolvedUser.role),
-      isAuthenticated: true,
-      isHydrated: true,
-    });
+      set({
+        user: resolvedUser,
+        role: normalizeRole(resolvedUser.role),
+        accessToken: access,
+        refreshToken: refresh,
+        isAuthenticated: true,
+        isHydrated: true,
+      });
+    } catch (err) {
+      await get().clearSession();
+      throw err;
+    }
   },
 
   updateTokens: async (access, refresh) => {
@@ -146,8 +152,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           isAuthenticated: true,
           isHydrated: true,
         });
-      } catch {
-        if (cachedUserRaw) {
+      } catch (err) {
+        const { status } = normalizeApiError(err);
+        const tokensStillActive = Boolean(get().accessToken && get().refreshToken);
+        if (cachedUserRaw && tokensStillActive && status !== 401 && status !== 403) {
           const parsed = JSON.parse(cachedUserRaw) as User;
           set({
             user: parsed,
