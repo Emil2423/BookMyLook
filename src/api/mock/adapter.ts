@@ -1249,6 +1249,31 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     }
   }
 
+  const ownerStaffTimeOffMatch = path.match(/^\/owner\/salons\/(\d+)\/staff\/(\d+)\/time-off\/$/);
+  if (ownerStaffTimeOffMatch) {
+    requireUser(config);
+    const staffId = Number(ownerStaffTimeOffMatch[2]);
+    if (method === "GET") {
+      return makeResponse(
+        config,
+        200,
+        db.staffTimeOff.filter((item) => item.staff_id === staffId),
+      );
+    }
+    if (method === "POST") {
+      const created = {
+        id: nextMockId(),
+        staff_id: staffId,
+        start_datetime: String(body.start_datetime),
+        end_datetime: String(body.end_datetime),
+        type: String(body.type ?? "BREAK") as "BREAK" | "LUNCH" | "VACATION" | "DAY_OFF",
+        reason: body.reason ? String(body.reason) : null,
+      };
+      db.staffTimeOff.push(created);
+      return makeResponse(config, 201, created);
+    }
+  }
+
   const ownerApptsMatch = path.match(/^\/owner\/salons\/(\d+)\/appointments\/$/);
   if (method === "GET" && ownerApptsMatch) {
     requireUser(config);
