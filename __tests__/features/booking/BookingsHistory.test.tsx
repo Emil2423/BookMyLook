@@ -39,7 +39,7 @@ describe("BookingsHistoryScreen", () => {
     await fireEvent.press(getByTestId("confirm-cancel-dialog"));
 
     await waitFor(() => {
-      expect(cancelSpy).toHaveBeenCalledWith(2, expect.anything());
+      expect(cancelSpy).toHaveBeenCalledWith(2, undefined);
     });
   });
 

@@ -30,7 +30,10 @@ describe("NotificationsInbox", () => {
       expect(markReadSpy).toHaveBeenCalledWith(1);
     });
 
-    await fireEvent.press(getByTestId("mark-all-read-btn"));
+    resetMockDb();
+    const second = await renderWithProviders(<NotificationsInbox />);
+    expect(await second.findByText("Booking Confirmed")).toBeTruthy();
+    await fireEvent.press(second.getByTestId("mark-all-read-btn"));
     await waitFor(() => {
       expect(markAllSpy).toHaveBeenCalled();
     });
