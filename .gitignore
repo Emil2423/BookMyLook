@@ -1,0 +1,34 @@
+# Dependencies & Expo
+node_modules/
+.expo/
+.expo-shared/
+dist/
+web-build/
+coverage/
+
+# Native prebuild (managed workflow)
+android/
+ios/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Scratch & Prompt
+.superpowers/
+MOBILE_PROMPT.md
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tsbuildinfo
