@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "BookMyLook",
+    "slug": "bookmylook",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "bookmylook",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "az.bookmylook.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "BookMyLook uses your location only when you tap to sort or view nearby salons on the map.",
+        "NSCameraUsageDescription": "BookMyLook uses the camera to capture salon photos, registration certificates, stylist portfolios, and review images.",
+        "NSPhotoLibraryUsageDescription": "BookMyLook accesses your photo library so you can upload salon, portfolio, registration, and review photos."
+      }
+    },
+    "android": {
+      "package": "az.bookmylook.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#6B2D5C"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_MEDIA_IMAGES",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow BookMyLook to find nearby salons when you request location sorting."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow BookMyLook to upload salon, portfolio, registration certificate, and review photos.",
+          "cameraPermission": "Allow BookMyLook to take photos for salon, portfolio, registration, and review uploads."
+        }
+      ],
+      "expo-notifications",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
