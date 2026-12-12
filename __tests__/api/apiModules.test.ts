@@ -52,6 +52,12 @@ describe("API modules, error normalization, and unwrap helpers", () => {
     });
     setMockSessionToken(staffAuth.access);
 
+    const scheduleFromIso = await staffApi.getSchedule({
+      from: new Date().toISOString(),
+      to: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(Array.isArray(scheduleFromIso)).toBe(true);
+
     const updatedShift = await staffApi.updateShift(1, { end_time: "18:30" });
     expect(updatedShift.end_time).toBe("18:30");
 
@@ -65,8 +71,8 @@ describe("API modules, error normalization, and unwrap helpers", () => {
     expect(updatedSalon.city).toBe("Baku");
 
     await ownerApi.deletePhoto(1, 1);
-    const salons = await ownerApi.listSalons();
-    expect(salons[0].photos?.some((p) => p.id === 1)).toBe(false);
+    const photos = await ownerApi.listPhotos(1);
+    expect(photos.some((p) => p.id === 1)).toBe(false);
   });
 
   it("normalizes DRF detail/message/field errors, Error instances, and unknown values", () => {

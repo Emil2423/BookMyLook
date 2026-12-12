@@ -1,13 +1,14 @@
 import type { PaginatedResponse, Review, ReviewPayload } from "@/types/models";
 import { apiClient } from "./client";
+import { normalizeReview } from "./normalizers";
 import { unwrapList } from "./unwrap";
 
 export const reviewsApi = {
   async listBySalon(salonId: number): Promise<Review[]> {
-    const { data } = await apiClient.get<Review[] | PaginatedResponse<Review>>(
-      `/salons/${salonId}/reviews/`,
-    );
-    return unwrapList(data);
+    const { data } = await apiClient.get<
+      Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+    >(`/salons/${salonId}/reviews/`);
+    return unwrapList(data).map(normalizeReview);
   },
 
   async create(payload: ReviewPayload): Promise<Review> {
@@ -17,23 +18,23 @@ export const reviewsApi = {
       formData.append("rating", String(payload.rating));
       formData.append("comment", payload.comment);
       payload.photos.forEach((photo, idx) => {
-        formData.append("photos", {
+        formData.append("review_photos", {
           uri: photo.uri,
           name: photo.name ?? `review-${idx}.jpg`,
           type: photo.type ?? "image/jpeg",
         } as unknown as Blob);
       });
-      const { data } = await apiClient.post<Review>("/reviews/", formData, {
+      const { data } = await apiClient.post<Record<string, unknown>>("/reviews/", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      return data;
+      return normalizeReview(data);
     }
 
-    const { data } = await apiClient.post<Review>("/reviews/", {
+    const { data } = await apiClient.post<Record<string, unknown>>("/reviews/", {
       appointment_id: payload.appointment_id,
       rating: payload.rating,
       comment: payload.comment,
     });
-    return data;
+    return normalizeReview(data);
   },
 };

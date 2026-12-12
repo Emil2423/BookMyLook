@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
-  Image,
   ScrollView,
   StyleSheet,
   View,
@@ -15,7 +14,8 @@ import { Button, Text, useTheme } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
-import { resolveImageSource } from "@/assets/salonImages";
+import { getFallbackSalonImage } from "@/assets/salonImages";
+import { AppImage } from "@/components/AppImage";
 import { AvatarBadge } from "@/components/AvatarBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { GenderBadge } from "@/components/GenderBadge";
@@ -227,17 +227,15 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
                 onMomentumScrollEnd={handleGalleryScroll}
                 onScrollEndDrag={handleGalleryScroll}
               >
-                {photos.map((p) => {
-                  const src = resolveImageSource(p.image_url);
-                  return src ? (
-                    <Image
-                      key={p.id}
-                      source={src}
-                      style={[styles.hero, { width: heroWidth }]}
-                      resizeMode="cover"
-                    />
-                  ) : null;
-                })}
+                {photos.map((p) => (
+                  <AppImage
+                    key={p.id}
+                    uri={p.image_url}
+                    fallbackSource={getFallbackSalonImage(salon.id)}
+                    style={[styles.hero, { width: heroWidth }]}
+                    resizeMode="cover"
+                  />
+                ))}
               </ScrollView>
 
               <LinearGradient
@@ -564,12 +562,15 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
                       <Text variant="bodyMedium">{rev.comment}</Text>
                       {rev.photos.length > 0 ? (
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.revPhotos}>
-                          {rev.photos.map((p) => {
-                            const revSrc = resolveImageSource(p.image_url);
-                            return revSrc ? (
-                              <Image key={p.id} source={revSrc} style={styles.revImg} resizeMode="cover" />
-                            ) : null;
-                          })}
+                          {rev.photos.map((p) => (
+                            <AppImage
+                              key={p.id}
+                              uri={p.image_url}
+                              fallbackSource={getFallbackSalonImage(p.id)}
+                              style={styles.revImg}
+                              resizeMode="cover"
+                            />
+                          ))}
                         </ScrollView>
                       ) : null}
                     </View>

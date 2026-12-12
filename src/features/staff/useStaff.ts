@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffApi } from "@/api/staff";
-import { useAuthStore } from "@/store/authStore";
 import type { AppointmentStatus, PaymentMethod, TimeOffType } from "@/types/enums";
-import type { JoinSalonPayload, LocalFileAsset, StaffShift } from "@/types/models";
+import type { LocalFileAsset, StaffShift } from "@/types/models";
 
 export function useStaffScheduleQuery(
   params?: { from?: string; to?: string },
@@ -12,19 +11,6 @@ export function useStaffScheduleQuery(
     queryKey: ["staff", "schedule", params ?? {}],
     queryFn: () => staffApi.getSchedule(params),
     enabled,
-  });
-}
-
-export function useJoinSalonMutation() {
-  const queryClient = useQueryClient();
-  const refreshUser = useAuthStore((s) => s.refreshUser);
-
-  return useMutation({
-    mutationFn: (payload: JoinSalonPayload) => staffApi.joinSalon(payload),
-    onSuccess: async () => {
-      await refreshUser();
-      await queryClient.invalidateQueries({ queryKey: ["staff"] });
-    },
   });
 }
 

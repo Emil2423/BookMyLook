@@ -112,6 +112,7 @@ export interface Service {
 export interface Salon {
   id: number;
   owner_id: number;
+  owner_email?: string;
   reviewed_by: number | null;
   name: string;
   description: string | null;
@@ -130,7 +131,6 @@ export interface Salon {
   reviewed_at: string | null;
   avg_rating: number | string;
   created_at: string;
-  invite_code?: string;
   distance_km?: number;
   min_price?: number | string;
   review_count?: number;
@@ -167,7 +167,7 @@ export interface Appointment {
   salon_id: number;
   salon_name?: string;
   salon_address?: string;
-  staff_id: number;
+  staff_id: number | null;
   staff_name?: string;
   confirmation_code: string;
   start_datetime: string;
@@ -228,6 +228,7 @@ export interface AuditLog {
   id: number;
   actor_id: number;
   actor_name?: string;
+  actor_email?: string;
   action: string;
   target_type: string;
   target_id: number;
@@ -256,9 +257,10 @@ export interface OwnerAnalytics {
   top_staff: {
     staff_id: number;
     full_name: string;
+    appointment_count?: number;
     completed_count: number;
     revenue: number | string;
-    avg_rating: number | string;
+    avg_rating?: number | string;
   }[];
 }
 
@@ -305,7 +307,7 @@ export interface CreateAppointmentPayload {
   salon_id: number;
   service_ids: number[];
   staff_id: number | null;
-  any_staff_requested: boolean;
+  any_staff_requested?: boolean;
   start_datetime: string;
   customer_note?: string;
 }
@@ -314,12 +316,6 @@ export interface ReschedulePayload {
   start_datetime: string;
   staff_id?: number | null;
   any_staff_requested?: boolean;
-}
-
-export interface JoinSalonPayload {
-  invite_code: string;
-  specialization?: string;
-  bio?: string;
 }
 
 export interface LocalFileAsset {

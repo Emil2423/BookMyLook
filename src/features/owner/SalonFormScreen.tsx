@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { ImageUploadField } from "@/components/ImageUploadField";
+import { useSalonDetailQuery } from "@/features/salons/useSalons";
 import { useLocation } from "@/hooks/useLocation";
 import type { GenderType } from "@/types/enums";
 import type { LocalFileAsset, Salon, SalonOperatingHour } from "@/types/models";
@@ -44,7 +45,13 @@ function createDefaultHours(): HourDraft[] {
 
 const GENDER_TYPES: GenderType[] = ["MEN", "WOMEN", "UNISEX"];
 
-function SalonFormInner({ existingSalon }: { existingSalon: Salon | null }) {
+function SalonFormInner({
+  existingSalon,
+  existingHours,
+}: {
+  existingSalon: Salon | null;
+  existingHours?: SalonOperatingHour[];
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -65,16 +72,27 @@ function SalonFormInner({ existingSalon }: { existingSalon: Salon | null }) {
   const [certError, setCertError] = useState<string | null>(null);
   const [coverAssets, setCoverAssets] = useState<LocalFileAsset[]>([]);
   const [galleryAssets, setGalleryAssets] = useState<LocalFileAsset[]>([]);
-  const [hours, setHours] = useState<HourDraft[]>(() =>
-    existingSalon?.operating_hours && existingSalon.operating_hours.length > 0
-      ? existingSalon.operating_hours.map((oh) => ({
+  const [customHours, setCustomHours] = useState<HourDraft[] | null>(() =>
+    existingHours && existingHours.length > 0
+      ? existingHours.map((oh) => ({
           day_of_week: oh.day_of_week,
           open_time: oh.open_time,
           close_time: oh.close_time,
           is_closed: oh.is_closed,
         }))
-      : createDefaultHours(),
+      : null,
   );
+
+  const hours: HourDraft[] =
+    customHours ??
+    (existingHours && existingHours.length > 0
+      ? existingHours.map((oh) => ({
+          day_of_week: oh.day_of_week,
+          open_time: oh.open_time,
+          close_time: oh.close_time,
+          is_closed: oh.is_closed,
+        }))
+      : createDefaultHours());
 
   const {
     control,
@@ -104,7 +122,9 @@ function SalonFormInner({ existingSalon }: { existingSalon: Salon | null }) {
   };
 
   const updateDayHour = (day: number, patch: Partial<HourDraft>) => {
-    setHours((prev) => prev.map((row) => (row.day_of_week === day ? { ...row, ...patch } : row)));
+    setCustomHours((prev) =>
+      (prev ?? hours).map((row) => (row.day_of_week === day ? { ...row, ...patch } : row)),
+    );
   };
 
   const isSuspended = existingSalon?.status === "SUSPENDED";
@@ -125,8 +145,8 @@ function SalonFormInner({ existingSalon }: { existingSalon: Salon | null }) {
       const payload = {
         ...values,
         description: values.description?.trim() || undefined,
-        latitude: resolvedCoords?.lat,
-        longitude: resolvedCoords?.lng,
+        latitude: resolvedCoords?.lat ?? 40.3777,
+        longitude: resolvedCoords?.lng ?? 49.8519,
         registration_certificate: certAssets[0],
         cover_photo: coverAssets[0],
       };
@@ -437,16 +457,30 @@ export function SalonFormScreen() {
   const editSalonId = params.salonId ? Number(params.salonId) : null;
   const salonsQuery = useOwnerSalonsQuery();
 
-  if (editSalonId !== null && salonsQuery.isLoading) {
-    return <ActivityIndicator size="large" style={styles.loader} />;
-  }
-
   const existingSalon =
     editSalonId !== null
       ? (salonsQuery.data ?? []).find((s) => s.id === editSalonId) ?? null
       : null;
+  const detailQuery = useSalonDetailQuery(
+    editSalonId && existingSalon?.status === "APPROVED" ? editSalonId : 0,
+  );
 
-  return <SalonFormInner key={existingSalon?.id ?? "new"} existingSalon={existingSalon} />;
+  if (editSalonId !== null && salonsQuery.isLoading) {
+    return <ActivityIndicator size="large" style={styles.loader} />;
+  }
+
+  const existingHours =
+    existingSalon?.operating_hours && existingSalon.operating_hours.length > 0
+      ? existingSalon.operating_hours
+      : detailQuery.data?.operating_hours;
+
+  return (
+    <SalonFormInner
+      key={existingSalon?.id ?? "new"}
+      existingSalon={existingSalon}
+      existingHours={existingHours}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

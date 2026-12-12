@@ -22,14 +22,12 @@ import { NotificationsBell } from "@/components/NotificationsBell";
 import { StatusChip } from "@/components/StatusChip";
 import { BookingCardSkeleton, FadeSlideIn, ResponsiveContainer } from "@/components/motion";
 import { useNotificationsQuery } from "@/features/notifications/useNotifications";
-import { useAuthStore } from "@/store/authStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
 import { fontFamilies, shadows } from "@/theme/tokens";
 import type { PaymentMethod } from "@/types/enums";
 import type { Appointment } from "@/types/models";
-import { formatDateTime, formatPrice } from "@/utils/format";
+import { formatDateTime, formatPrice, toDateKey } from "@/utils/format";
 import { triggerSelectionHaptic, triggerSuccessHaptic } from "@/utils/haptics";
-import { JoinSalonScreen } from "./JoinSalonScreen";
 import { SettlePaymentModal } from "./SettlePaymentModal";
 import {
   useStaffScheduleQuery,
@@ -40,22 +38,15 @@ import {
 type ScheduleRange = "daily" | "weekly";
 
 function buildBounds(anchorMs: number, range: ScheduleRange): { from: string; to: string } {
-  const startOfDay = new Date(anchorMs);
-  startOfDay.setHours(0, 0, 0, 0);
-
+  const anchorDate = new Date(anchorMs);
   if (range === "daily") {
-    const endOfDay = new Date(anchorMs);
-    endOfDay.setHours(23, 59, 59, 999);
-    const plusEightHours = anchorMs + 8 * 60 * 60 * 1000;
-    return {
-      from: startOfDay.toISOString(),
-      to: new Date(Math.max(endOfDay.getTime(), plusEightHours)).toISOString(),
-    };
+    const dayKey = toDateKey(anchorDate);
+    return { from: dayKey, to: dayKey };
   }
 
   return {
-    from: new Date(anchorMs - 24 * 60 * 60 * 1000).toISOString(),
-    to: new Date(anchorMs + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    from: toDateKey(new Date(anchorMs - 24 * 60 * 60 * 1000)),
+    to: toDateKey(new Date(anchorMs + 7 * 24 * 60 * 60 * 1000)),
   };
 }
 
@@ -64,8 +55,6 @@ export function StaffScheduleScreen() {
   const theme = useTheme();
   const router = useRouter();
   const locale = usePreferencesStore((s) => s.locale);
-  const user = useAuthStore((s) => s.user);
-  const staffProfile = user?.staff_profile ?? null;
 
   const [range, setRange] = useState<ScheduleRange>("daily");
   const [anchorMs] = useState(() => Date.now());
@@ -74,30 +63,35 @@ export function StaffScheduleScreen() {
   const [settleTarget, setSettleTarget] = useState<Appointment | null>(null);
 
   const bounds = useMemo(() => buildBounds(anchorMs, range), [anchorMs, range]);
-  const scheduleQuery = useStaffScheduleQuery(staffProfile ? bounds : undefined, Boolean(staffProfile));
+  const scheduleQuery = useStaffScheduleQuery(bounds, true);
   const notificationsQuery = useNotificationsQuery();
   const statusMutation = useStaffUpdateAppointmentStatusMutation();
   const settleMutation = useStaffSettlePaymentMutation();
-
-  if (!staffProfile) {
-    return <JoinSalonScreen />;
-  }
 
   const appointments = scheduleQuery.data ?? [];
   const pendingCount = appointments.filter((a) => a.status === "PENDING").length;
   const confirmedCount = appointments.filter((a) => a.status === "CONFIRMED").length;
   const unpaidCount = appointments.filter(
-    (a) => a.payment?.status !== "PAID" && a.status !== "CANCELLED" && a.status !== "NO_SHOW",
+    (a) =>
+      a.payment?.status !== "PAID" &&
+      (a.status === "CONFIRMED" || a.status === "IN_PROGRESS" || a.status === "COMPLETED"),
   ).length;
 
+  const scheduleErr = scheduleQuery.error ? normalizeApiError(scheduleQuery.error) : null;
+  const isUnassigned =
+    scheduleErr !== null && (scheduleErr.status === 403 || scheduleErr.status === 404);
+
   const unreadCount = (notificationsQuery.data ?? []).filter((n) => !n.is_read).length;
-  const apiError = scheduleQuery.error
-    ? normalizeApiError(scheduleQuery.error).message
-    : statusMutation.error
-      ? normalizeApiError(statusMutation.error).message
-      : settleMutation.error
-        ? normalizeApiError(settleMutation.error).message
-        : null;
+  const apiError =
+    scheduleErr && !isUnassigned
+      ? scheduleErr.message
+      : statusMutation.error
+        ? normalizeApiError(statusMutation.error).message
+        : settleMutation.error
+          ? normalizeApiError(settleMutation.error).message
+          : null;
+
+  const salonSubtitle = appointments.find((a) => Boolean(a.salon_name))?.salon_name ?? "";
 
   const handleConfirmDecline = async () => {
     if (!declineTarget) return;
@@ -134,9 +128,11 @@ export function StaffScheduleScreen() {
               <Text variant="headlineMedium" style={[styles.title, { color: theme.colors.onSurface }]}>
                 {t("tabs.staff.schedule")}
               </Text>
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {staffProfile.salon_name ?? ""}
-              </Text>
+              {salonSubtitle ? (
+                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {salonSubtitle}
+                </Text>
+              ) : null}
             </View>
             <NotificationsBell
               unreadCount={unreadCount}
@@ -190,6 +186,23 @@ export function StaffScheduleScreen() {
             <BookingCardSkeleton />
             <BookingCardSkeleton />
           </ScrollView>
+        ) : isUnassigned ? (
+          <View style={styles.unassignedWrap} testID="staff-unassigned-state">
+            <EmptyState
+              icon="account-clock-outline"
+              title={t("staff.unassignedTitle")}
+              subtitle={t("staff.unassignedSubtitle")}
+            />
+            <Button
+              mode="outlined"
+              icon="refresh"
+              onPress={() => void scheduleQuery.refetch()}
+              style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+              testID="refresh-staff-status-btn"
+            >
+              {t("staff.refreshStatus")}
+            </Button>
+          </View>
         ) : (
           <FlatList
             data={appointments}
@@ -201,7 +214,10 @@ export function StaffScheduleScreen() {
             renderItem={({ item, index }) => {
               const isPaid = item.payment?.status === "PAID";
               const canSettle =
-                !isPaid && item.status !== "CANCELLED" && item.status !== "NO_SHOW";
+                !isPaid &&
+                (item.status === "CONFIRMED" ||
+                  item.status === "IN_PROGRESS" ||
+                  item.status === "COMPLETED");
               const customerLabel = item.customer_name ?? `Customer #${item.customer_id}`;
 
               return (
@@ -316,6 +332,21 @@ export function StaffScheduleScreen() {
                           <Button
                             compact
                             mode="outlined"
+                            onPress={() => {
+                              void triggerSuccessHaptic();
+                              statusMutation.mutate({
+                                appointmentId: item.id,
+                                status: "COMPLETED",
+                              });
+                            }}
+                            style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                            testID={`complete-appt-${item.id}`}
+                          >
+                            {t("staff.completeService")}
+                          </Button>
+                          <Button
+                            compact
+                            mode="outlined"
                             onPress={() =>
                               statusMutation.mutate({
                                 appointmentId: item.id,
@@ -326,15 +357,6 @@ export function StaffScheduleScreen() {
                             testID={`noshow-appt-${item.id}`}
                           >
                             {t("staff.markNoShow")}
-                          </Button>
-                          <Button
-                            compact
-                            mode="text"
-                            textColor={theme.colors.error}
-                            onPress={() => setDeclineTarget(item)}
-                            testID={`decline-appt-${item.id}`}
-                          >
-                            {t("staff.declineBooking")}
                           </Button>
                         </>
                       ) : null}
@@ -449,6 +471,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: fontFamilies.bold, letterSpacing: -0.4 },
   kpiRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
   tabs: { marginBottom: 12 },
+  unassignedWrap: { alignItems: "center", gap: 10, paddingTop: 16 },
   list: { paddingBottom: 24, gap: 10 },
   card: { marginBottom: 10, padding: 14, borderRadius: 18, borderWidth: 1, gap: 8 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },

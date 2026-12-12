@@ -27,15 +27,16 @@ describe("Auth screens", () => {
     expect(mockRouter.replace).toHaveBeenCalledWith("/(owner)/overview");
   });
 
-  it("validates register inputs, excludes ADMIN role, and registers new CUSTOMER", async () => {
+  it("validates register inputs, excludes ADMIN and STAFF roles, and registers new CUSTOMER", async () => {
     const { getByTestId, queryByTestId, findByText } = await renderWithProviders(
       <RegisterScreen />,
     );
 
     expect(queryByTestId("role-chip-ADMIN")).toBeNull();
+    expect(queryByTestId("role-chip-STAFF")).toBeNull();
     expect(getByTestId("role-chip-CUSTOMER")).toBeTruthy();
     expect(getByTestId("role-chip-OWNER")).toBeTruthy();
-    expect(getByTestId("role-chip-STAFF")).toBeTruthy();
+    expect(await findByText(/added directly by their salon owner/i)).toBeTruthy();
 
     await fireEvent.changeText(getByTestId("register-fullname"), "Nihad");
     await fireEvent.changeText(getByTestId("register-email"), "bad-email");

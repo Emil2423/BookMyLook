@@ -1,22 +1,28 @@
 import type { SalonStatus } from "@/types/enums";
 import type { AuditLog, PaginatedResponse, Salon, ServiceCategory, User } from "@/types/models";
 import { apiClient } from "./client";
+import { normalizeAuditLog, normalizeSalon } from "./normalizers";
 import { unwrapList } from "./unwrap";
 
 export const adminApi = {
   async listSalons(status: SalonStatus | "ALL" = "PENDING"): Promise<Salon[]> {
-    const { data } = await apiClient.get<Salon[] | PaginatedResponse<Salon>>("/admin/salons/", {
+    const { data } = await apiClient.get<
+      Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+    >("/admin/salons/", {
       params: status === "ALL" ? undefined : { status },
     });
-    return unwrapList(data);
+    return unwrapList(data).map(normalizeSalon);
   },
 
   async reviewSalon(
     salonId: number,
     payload: { status: SalonStatus; admin_note?: string },
   ): Promise<Salon> {
-    const { data } = await apiClient.patch<Salon>(`/admin/salons/${salonId}/review/`, payload);
-    return data;
+    const { data } = await apiClient.patch<Record<string, unknown>>(
+      `/admin/salons/${salonId}/review/`,
+      payload,
+    );
+    return normalizeSalon(data);
   },
 
   async listUsers(): Promise<User[]> {
@@ -33,10 +39,10 @@ export const adminApi = {
   },
 
   async getAuditLogs(): Promise<AuditLog[]> {
-    const { data } = await apiClient.get<AuditLog[] | PaginatedResponse<AuditLog>>(
-      "/admin/audit-logs/",
-    );
-    return unwrapList(data);
+    const { data } = await apiClient.get<
+      Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+    >("/admin/audit-logs/");
+    return unwrapList(data).map(normalizeAuditLog);
   },
 
   async listCategories(): Promise<ServiceCategory[]> {

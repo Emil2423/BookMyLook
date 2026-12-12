@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ownerApi, type SalonUpsertPayload, type ServiceUpsertPayload } from "@/api/owner";
 import { salonsApi } from "@/api/salons";
+import { staffApi } from "@/api/staff";
 import { useOwnerStore } from "@/store/ownerStore";
 import type { AppointmentStatus, PaymentMethod } from "@/types/enums";
 import type {
@@ -83,6 +84,7 @@ export function useSaveOperatingHoursMutation() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner"] });
       void queryClient.invalidateQueries({ queryKey: ["salons"] });
+      void queryClient.invalidateQueries({ queryKey: ["salon"] });
     },
   });
 }
@@ -107,16 +109,6 @@ export function useDeleteSalonPhotoMutation() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner"] });
       void queryClient.invalidateQueries({ queryKey: ["salons"] });
-    },
-  });
-}
-
-export function useRotateInviteCodeMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (salonId: number) => ownerApi.rotateInviteCode(salonId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["owner"] });
     },
   });
 }
@@ -184,12 +176,15 @@ export function useAddStaffMutation(salonId: number | null) {
       email: string;
       full_name?: string;
       phone?: string;
+      password?: string;
       specialization?: string;
+      bio?: string;
       service_ids: number[];
     }) => ownerApi.addStaff(salonId as number, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner"] });
       void queryClient.invalidateQueries({ queryKey: ["salons"] });
+      void queryClient.invalidateQueries({ queryKey: ["staff"] });
     },
   });
 }
@@ -254,18 +249,18 @@ export function useAddStaffTimeOffMutation(salonId: number | null) {
   });
 }
 
-export function useOwnerAppointmentsQuery(
-  salonId: number | null,
-  params?: { staff_id?: number; status?: AppointmentStatus | "ALL" },
+export function useOwnerScheduleQuery(
+  params?: { from?: string; to?: string },
+  enabled = true,
 ) {
   return useQuery({
-    queryKey: ["owner", "appointments", salonId, params ?? {}],
-    queryFn: () => ownerApi.getAppointments(salonId as number, params),
-    enabled: salonId !== null,
+    queryKey: ["owner", "schedule", params ?? {}],
+    queryFn: () => staffApi.getSchedule(params),
+    enabled,
   });
 }
 
-export function useOwnerUpdateAppointmentStatusMutation(salonId: number | null) {
+export function useOwnerUpdateAppointmentStatusMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -276,7 +271,7 @@ export function useOwnerUpdateAppointmentStatusMutation(salonId: number | null) 
       appointmentId: number;
       status: AppointmentStatus;
       reason?: string;
-    }) => ownerApi.updateAppointmentStatus(salonId as number, appointmentId, { status, reason }),
+    }) => ownerApi.updateAppointmentStatus(appointmentId, { status, reason }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner"] });
       void queryClient.invalidateQueries({ queryKey: ["appointments"] });
@@ -285,7 +280,7 @@ export function useOwnerUpdateAppointmentStatusMutation(salonId: number | null) 
   });
 }
 
-export function useOwnerSettlePaymentMutation(salonId: number | null) {
+export function useOwnerSettlePaymentMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -294,7 +289,7 @@ export function useOwnerSettlePaymentMutation(salonId: number | null) {
     }: {
       appointmentId: number;
       method: PaymentMethod;
-    }) => ownerApi.settleAppointmentPayment(salonId as number, appointmentId, method),
+    }) => ownerApi.settleAppointmentPayment(appointmentId, method),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner"] });
       void queryClient.invalidateQueries({ queryKey: ["appointments"] });

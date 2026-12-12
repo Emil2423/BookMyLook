@@ -170,7 +170,6 @@ export function buildSeedDb(): MockDbState {
       reviewed_at: nowIso,
       avg_rating: 4.9,
       created_at: nowIso,
-      invite_code: "BML-NIZAMI-101",
     },
     {
       id: 2,
@@ -193,7 +192,6 @@ export function buildSeedDb(): MockDbState {
       reviewed_at: nowIso,
       avg_rating: 4.8,
       created_at: nowIso,
-      invite_code: "BML-GANJLIK-202",
     },
     {
       id: 3,
@@ -216,7 +214,6 @@ export function buildSeedDb(): MockDbState {
       reviewed_at: nowIso,
       avg_rating: 4.7,
       created_at: nowIso,
-      invite_code: "BML-PORT-303",
     },
     {
       id: 4,
@@ -239,7 +236,6 @@ export function buildSeedDb(): MockDbState {
       reviewed_at: nowIso,
       avg_rating: 4.5,
       created_at: nowIso,
-      invite_code: "BML-YASAMAL-404",
     },
     {
       id: 5,
@@ -262,7 +258,6 @@ export function buildSeedDb(): MockDbState {
       reviewed_at: null,
       avg_rating: 0,
       created_at: nowIso,
-      invite_code: "BML-HERITAGE-505",
     },
   ];
 

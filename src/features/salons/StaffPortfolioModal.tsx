@@ -1,8 +1,9 @@
 import React from "react";
-import { Image, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { Button, Dialog, Portal, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import { resolveImageSource } from "@/assets/salonImages";
+import { getFallbackSalonImage } from "@/assets/salonImages";
+import { AppImage } from "@/components/AppImage";
 import { StarRating } from "@/components/StarRating";
 import { fontFamilies } from "@/theme/tokens";
 import type { StaffProfile } from "@/types/models";
@@ -35,19 +36,21 @@ export function StaffPortfolioModal({ staff, onDismiss }: StaffPortfolioModalPro
           </Text>
           {staff.portfolio_photos && staff.portfolio_photos.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {staff.portfolio_photos.map((photo) => {
-                const imgSrc = resolveImageSource(photo.image_url);
-                return (
-                  <View key={photo.id} style={styles.photoCard}>
-                    {imgSrc ? <Image source={imgSrc} style={styles.photo} resizeMode="cover" /> : null}
-                    {photo.caption ? (
-                      <Text variant="bodySmall" style={styles.caption}>
-                        {photo.caption}
-                      </Text>
-                    ) : null}
-                  </View>
-                );
-              })}
+              {staff.portfolio_photos.map((photo) => (
+                <View key={photo.id} style={styles.photoCard}>
+                  <AppImage
+                    uri={photo.image_url}
+                    fallbackSource={getFallbackSalonImage(photo.id)}
+                    style={styles.photo}
+                    resizeMode="cover"
+                  />
+                  {photo.caption ? (
+                    <Text variant="bodySmall" style={styles.caption}>
+                      {photo.caption}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
             </ScrollView>
           ) : (
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>

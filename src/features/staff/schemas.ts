@@ -3,17 +3,6 @@ import i18n from "@/i18n";
 
 const HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export const joinSalonSchema = z.object({
-  invite_code: z
-    .string()
-    .trim()
-    .min(3, { error: () => i18n.t("staff.inviteCodeLabel") }),
-  specialization: z.string().optional(),
-  bio: z.string().optional(),
-});
-
-export type JoinSalonFormValues = z.infer<typeof joinSalonSchema>;
-
 export const shiftSchema = z
   .object({
     day_of_week: z.number().int().min(0).max(6),

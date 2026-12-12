@@ -134,7 +134,7 @@ describe("OwnerOverviewAndCalendar", () => {
     });
   });
 
-  it("filters OwnerCalendarScreen by staff/status, confirms PENDING booking, and settles payment", async () => {
+  it("links owner as stylist on OwnerCalendarScreen when unlinked, then filters, confirms, starts, and settles bookings", async () => {
     const auth = await authApi.login({
       email: "owner@bookmylook.az",
       password: "Password123!",
@@ -142,46 +142,69 @@ describe("OwnerOverviewAndCalendar", () => {
     await useAuthStore.getState().setSession(auth);
     useOwnerStore.getState().setSelectedSalonId(1);
 
+    const addStaffSpy = jest.spyOn(ownerApi, "addStaff");
     const statusSpy = jest.spyOn(ownerApi, "updateAppointmentStatus");
     const paySpy = jest.spyOn(ownerApi, "settleAppointmentPayment");
 
-    const { getByTestId, findByText, queryByText } = await renderWithProviders(
+    const { getByTestId, findByTestId, findByText, queryByText } = await renderWithProviders(
       <OwnerCalendarScreen />,
     );
 
-    expect(await findByText(/BML-1001/)).toBeTruthy();
-    expect(await findByText(/BML-1003/)).toBeTruthy();
+    // Owner starts without a StaffProfile -> prompt to self-link
+    expect(await findByTestId("owner-calendar-self-assign-card")).toBeTruthy();
+    await fireEvent.press(getByTestId("owner-self-assign-btn"));
+
+    await waitFor(() => {
+      expect(addStaffSpy).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ email: "owner@bookmylook.az" }),
+      );
+    });
+
+    // Assign salon #1 appointments to the owner's newly created staff profile to test calendar controls
+    const db = getMockDb();
+    const ownerStaff = db.staffProfiles.find((sp) => sp.user_id === 3)!;
+    db.appointments.forEach((appt) => {
+      if (appt.salon_id === 1 && [1, 2, 3].includes(appt.id)) {
+        appt.staff_id = ownerStaff.id;
+      }
+    });
+
+    const calendar = await renderWithProviders(<OwnerCalendarScreen />);
+
+    expect(await calendar.findByText(/BML-1001/)).toBeTruthy();
+    expect(await calendar.findByText(/BML-1003/)).toBeTruthy();
 
     // Filter by status PENDING
-    await fireEvent.press(getByTestId("owner-status-filter-PENDING"));
+    await fireEvent.press(calendar.getByTestId("owner-status-filter-PENDING"));
     await waitFor(() => {
-      expect(queryByText(/BML-1001/)).toBeNull();
+      expect(calendar.queryByText(/BML-1001/)).toBeNull();
     });
-    expect(await findByText(/BML-1003/)).toBeTruthy();
+    expect(await calendar.findByText(/BML-1003/)).toBeTruthy();
 
     // Confirm PENDING booking #3
-    await fireEvent.press(getByTestId("owner-confirm-appt-3"));
+    await fireEvent.press(calendar.getByTestId("owner-confirm-appt-3"));
     await waitFor(() => {
-      expect(statusSpy).toHaveBeenCalledWith(1, 3, { status: "CONFIRMED" });
+      expect(statusSpy).toHaveBeenCalledWith(3, { status: "CONFIRMED", reason: undefined });
     });
 
     // Reset filter to ALL and settle UNPAID booking #1 with CASH
-    await fireEvent.press(getByTestId("owner-status-filter-ALL"));
-    expect(await findByText(/BML-1001/)).toBeTruthy();
+    await fireEvent.press(calendar.getByTestId("owner-status-filter-ALL"));
+    expect(await calendar.findByText(/BML-1001/)).toBeTruthy();
+    expect(queryByText("NOT_A_TEXT")).toBeNull();
 
-    await fireEvent.press(getByTestId("owner-settle-appt-1"));
-    await fireEvent.press(getByTestId("payment-method-CASH"));
-    await fireEvent.press(getByTestId("confirm-settle-payment"));
+    await fireEvent.press(calendar.getByTestId("owner-settle-appt-1"));
+    await fireEvent.press(calendar.getByTestId("payment-method-CASH"));
+    await fireEvent.press(calendar.getByTestId("confirm-settle-payment"));
 
     await waitFor(() => {
-      expect(paySpy).toHaveBeenCalledWith(1, 1, "CASH");
+      expect(paySpy).toHaveBeenCalledWith(1, "CASH");
     });
 
-    // Owner can also cancel a CONFIRMED booking (#2)
-    await fireEvent.press(getByTestId("owner-decline-appt-2"));
-    await fireEvent.press(getByTestId("confirm-owner-decline-dialog"));
+    // Mark CONFIRMED booking #2 as IN_PROGRESS
+    await fireEvent.press(calendar.getByTestId("owner-start-appt-2"));
     await waitFor(() => {
-      expect(statusSpy).toHaveBeenCalledWith(1, 2, { status: "CANCELLED", reason: undefined });
+      expect(statusSpy).toHaveBeenCalledWith(2, { status: "IN_PROGRESS", reason: undefined });
     });
   });
 });

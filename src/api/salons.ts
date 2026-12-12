@@ -7,6 +7,7 @@ import type {
 } from "@/types/models";
 import { serializeSalonFilters } from "@/utils/queryParams";
 import { apiClient } from "./client";
+import { normalizeSalon, normalizeSlot } from "./normalizers";
 import { unwrapList } from "./unwrap";
 
 export const salonsApi = {
@@ -19,15 +20,16 @@ export const salonsApi = {
 
   async list(filters: SalonFilterParams = {}): Promise<Salon[]> {
     const params = serializeSalonFilters(filters);
-    const { data } = await apiClient.get<Salon[] | PaginatedResponse<Salon>>("/salons/", {
-      params,
-    });
-    return unwrapList(data);
+    const { data } = await apiClient.get<Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>>(
+      "/salons/",
+      { params },
+    );
+    return unwrapList(data).map(normalizeSalon);
   },
 
   async getById(id: number): Promise<Salon> {
-    const { data } = await apiClient.get<Salon>(`/salons/${id}/`);
-    return data;
+    const { data } = await apiClient.get<Record<string, unknown>>(`/salons/${id}/`);
+    return normalizeSalon(data);
   },
 
   async getSlots(
@@ -41,10 +43,10 @@ export const salonsApi = {
     if (query.staff_id) {
       params.staff_id = query.staff_id;
     }
-    const { data } = await apiClient.get<TimeSlot[] | PaginatedResponse<TimeSlot>>(
+    const { data } = await apiClient.get<Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>>(
       `/salons/${salonId}/slots/`,
       { params },
     );
-    return unwrapList(data);
+    return unwrapList(data).map(normalizeSlot);
   },
 };

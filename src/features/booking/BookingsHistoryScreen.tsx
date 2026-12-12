@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { FlatList, ScrollView, StyleSheet, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useQueries } from "@tanstack/react-query";
 import {
   Button,
   Dialog,
@@ -14,6 +15,7 @@ import {
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
+import { reviewsApi } from "@/api/reviews";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { StatusChip } from "@/components/StatusChip";
@@ -44,6 +46,31 @@ export function BookingsHistoryScreen() {
 
   const query = useCustomerAppointmentsQuery();
   const cancelMutation = useCancelAppointmentMutation();
+
+  const completedSalonIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const appt of query.data ?? []) {
+      if (appt.status === "COMPLETED") {
+        ids.add(appt.salon_id);
+      }
+    }
+    return Array.from(ids).sort((a, b) => a - b);
+  }, [query.data]);
+
+  const reviewQueries = useQueries({
+    queries: completedSalonIds.map((salonId) => ({
+      queryKey: ["salon", salonId, "reviews"] as const,
+      queryFn: () => reviewsApi.listBySalon(salonId),
+      enabled: salonId > 0,
+    })),
+  });
+
+  const reviewedAppointmentIds = new Set<number>();
+  for (const rq of reviewQueries) {
+    for (const rev of rq.data ?? []) {
+      reviewedAppointmentIds.add(rev.appointment_id);
+    }
+  }
 
   const filtered = useMemo(() => {
     const items = query.data ?? [];
@@ -132,7 +159,8 @@ export function BookingsHistoryScreen() {
                 canModifyAppointment(item.start_datetime);
               const showCutoffNotice =
                 ["PENDING", "CONFIRMED"].includes(item.status) && !modifiable;
-              const canReview = item.status === "COMPLETED" && !item.has_review;
+              const isReviewed = Boolean(item.has_review) || reviewedAppointmentIds.has(item.id);
+              const canReview = item.status === "COMPLETED" && !isReviewed;
               const statusTone = getStatusBadgeTone(item.status, theme.dark);
 
               return (
@@ -251,7 +279,7 @@ export function BookingsHistoryScreen() {
                           </Button>
                         ) : null}
 
-                        {item.status === "COMPLETED" && item.has_review ? (
+                        {item.status === "COMPLETED" && isReviewed ? (
                           <Text variant="labelMedium" style={[styles.semi, { color: theme.colors.onSurface }]}>
                             ✓ {t("bookings.reviewedBadge")}
                           </Text>

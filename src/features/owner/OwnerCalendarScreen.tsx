@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import {
   ActivityIndicator,
   Button,
   Dialog,
   Portal,
+  SegmentedButtons,
   Surface,
   Text,
   TextInput,
@@ -15,20 +16,24 @@ import { normalizeApiError } from "@/api/errors";
 import { AvatarBadge } from "@/components/AvatarBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
-import { SettlePaymentModal } from "@/components/SettlePaymentModal";
+import { SettlePaymentModal } from "@/features/staff/SettlePaymentModal";
 import { StatusChip } from "@/components/StatusChip";
+import { useAuthStore } from "@/store/authStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
 import { fontFamilies } from "@/theme/tokens";
 import type { AppointmentStatus, PaymentMethod } from "@/types/enums";
 import type { Appointment } from "@/types/models";
-import { formatDateTime, formatPrice } from "@/utils/format";
+import { formatDateTime, formatPrice, toDateKey } from "@/utils/format";
 import {
   useActiveOwnerSalon,
-  useOwnerAppointmentsQuery,
+  useAddStaffMutation,
+  useOwnerScheduleQuery,
+  useOwnerServicesQuery,
   useOwnerSettlePaymentMutation,
-  useOwnerStaffQuery,
   useOwnerUpdateAppointmentStatusMutation,
 } from "./useOwner";
+
+type ScheduleRange = "daily" | "weekly";
 
 const STATUS_FILTERS: (AppointmentStatus | "ALL")[] = [
   "ALL",
@@ -39,26 +44,65 @@ const STATUS_FILTERS: (AppointmentStatus | "ALL")[] = [
   "CANCELLED",
 ];
 
+function buildBounds(anchorMs: number, range: ScheduleRange): { from: string; to: string } {
+  const anchorDate = new Date(anchorMs);
+  if (range === "daily") {
+    const dayKey = toDateKey(anchorDate);
+    return { from: dayKey, to: dayKey };
+  }
+
+  return {
+    from: toDateKey(new Date(anchorMs - 24 * 60 * 60 * 1000)),
+    to: toDateKey(new Date(anchorMs + 7 * 24 * 60 * 60 * 1000)),
+  };
+}
+
 export function OwnerCalendarScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const locale = usePreferencesStore((s) => s.locale);
+  const user = useAuthStore((s) => s.user);
   const { activeSalon, isSuspended } = useActiveOwnerSalon();
   const salonId = activeSalon?.id ?? null;
 
-  const [staffFilter, setStaffFilter] = useState<number | null>(null);
+  const [range, setRange] = useState<ScheduleRange>("weekly");
+  const [anchorMs] = useState(() => Date.now());
   const [statusFilter, setStatusFilter] = useState<AppointmentStatus | "ALL">("ALL");
   const [declineTarget, setDeclineTarget] = useState<Appointment | null>(null);
   const [declineReason, setDeclineReason] = useState("");
   const [settleTarget, setSettleTarget] = useState<Appointment | null>(null);
 
-  const staffQuery = useOwnerStaffQuery(salonId);
-  const apptsQuery = useOwnerAppointmentsQuery(salonId, {
-    staff_id: staffFilter ?? undefined,
-    status: statusFilter,
-  });
-  const statusMutation = useOwnerUpdateAppointmentStatusMutation(salonId);
-  const settleMutation = useOwnerSettlePaymentMutation(salonId);
+  const bounds = useMemo(() => buildBounds(anchorMs, range), [anchorMs, range]);
+  const scheduleQuery = useOwnerScheduleQuery(bounds, salonId !== null);
+  const servicesQuery = useOwnerServicesQuery(salonId);
+  const addStaffMutation = useAddStaffMutation(salonId);
+  const statusMutation = useOwnerUpdateAppointmentStatusMutation();
+  const settleMutation = useOwnerSettlePaymentMutation();
+
+  const appointments = useMemo(() => {
+    return (scheduleQuery.data ?? []).filter((item) => {
+      if (salonId !== null && item.salon_id !== salonId) return false;
+      if (statusFilter !== "ALL" && item.status !== statusFilter) return false;
+      return true;
+    });
+  }, [scheduleQuery.data, salonId, statusFilter]);
+
+  const scheduleErr = scheduleQuery.error ? normalizeApiError(scheduleQuery.error) : null;
+  const needsStylistLink =
+    scheduleErr !== null && (scheduleErr.status === 403 || scheduleErr.status === 404);
+
+  const handleSelfAssign = async () => {
+    if (!user?.email || salonId === null) return;
+    try {
+      await addStaffMutation.mutateAsync({
+        email: user.email,
+        service_ids: (servicesQuery.data ?? []).map((s) => s.id),
+      });
+      await scheduleQuery.refetch();
+    } catch {
+      // Surfaced via addStaffMutation.error
+    }
+  };
 
   const handleConfirmDecline = async () => {
     if (!declineTarget) return;
@@ -85,13 +129,16 @@ export function OwnerCalendarScreen() {
     }
   };
 
-  const apiErr = apptsQuery.error
-    ? normalizeApiError(apptsQuery.error).message
-    : statusMutation.error
-      ? normalizeApiError(statusMutation.error).message
-      : settleMutation.error
-        ? normalizeApiError(settleMutation.error).message
-        : null;
+  const apiErr =
+    scheduleErr && !needsStylistLink
+      ? scheduleErr.message
+      : addStaffMutation.error
+        ? normalizeApiError(addStaffMutation.error).message
+        : statusMutation.error
+          ? normalizeApiError(statusMutation.error).message
+          : settleMutation.error
+            ? normalizeApiError(settleMutation.error).message
+            : null;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -112,55 +159,15 @@ export function OwnerCalendarScreen() {
         </View>
       ) : null}
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterStrip}
-        contentContainerStyle={styles.chipRow}
-      >
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => setStaffFilter(null)}
-          testID="owner-staff-filter-ALL"
-          style={[
-            styles.filterPill,
-            staffFilter === null
-              ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-              : { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-          ]}
-        >
-          <Text
-            variant="labelMedium"
-            style={{ color: staffFilter === null ? theme.colors.onPrimary : theme.colors.onSurfaceVariant }}
-          >
-            {t("common.all")}
-          </Text>
-        </TouchableOpacity>
-        {(staffQuery.data ?? []).map((sp) => {
-          const active = staffFilter === sp.id;
-          return (
-            <TouchableOpacity
-              key={sp.id}
-              activeOpacity={0.8}
-              onPress={() => setStaffFilter(sp.id)}
-              testID={`owner-staff-filter-${sp.id}`}
-              style={[
-                styles.filterPill,
-                active
-                  ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-                  : { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-              ]}
-            >
-              <Text
-                variant="labelMedium"
-                style={{ color: active ? theme.colors.onPrimary : theme.colors.onSurfaceVariant }}
-              >
-                {sp.full_name}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <SegmentedButtons
+        value={range}
+        onValueChange={(v) => setRange(v as ScheduleRange)}
+        buttons={[
+          { value: "daily", label: t("staff.daily"), testID: "owner-range-daily" },
+          { value: "weekly", label: t("staff.weekly"), testID: "owner-range-weekly" },
+        ]}
+        style={styles.rangeTabs}
+      />
 
       <ScrollView
         horizontal
@@ -194,21 +201,55 @@ export function OwnerCalendarScreen() {
         })}
       </ScrollView>
 
-      <ErrorBanner message={apiErr} onRetry={() => void apptsQuery.refetch()} />
+      <ErrorBanner message={apiErr} onRetry={() => void scheduleQuery.refetch()} />
 
-      {apptsQuery.isLoading ? (
+      {salonId === null ? (
+        <EmptyState
+          icon="store-outline"
+          title={t("owner.emptySalonTitle")}
+          subtitle={t("owner.emptySalonSubtitle")}
+        />
+      ) : scheduleQuery.isLoading ? (
         <ActivityIndicator size="large" style={styles.loader} />
+      ) : needsStylistLink ? (
+        <Surface
+          style={[
+            styles.onboardingCard,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+          ]}
+          elevation={0}
+          testID="owner-calendar-self-assign-card"
+        >
+          <EmptyState
+            icon="account-check-outline"
+            title={t("owner.calendarSelfAssignTitle")}
+            subtitle={t("owner.calendarSelfAssignSubtitle")}
+          />
+          <Button
+            mode="contained"
+            disabled={isSuspended || !user?.email || addStaffMutation.isPending}
+            loading={addStaffMutation.isPending}
+            onPress={() => void handleSelfAssign()}
+            style={styles.actionBtn}
+            testID="owner-self-assign-btn"
+          >
+            {t("owner.linkMyselfAsStylist")}
+          </Button>
+        </Surface>
       ) : (
         <FlatList
-          data={apptsQuery.data ?? []}
+          data={appointments}
           keyExtractor={(item) => String(item.id)}
-          onRefresh={() => void apptsQuery.refetch()}
-          refreshing={apptsQuery.isRefetching}
+          onRefresh={() => void scheduleQuery.refetch()}
+          refreshing={scheduleQuery.isRefetching}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => {
             const isPaid = item.payment?.status === "PAID";
             const canSettle =
-              !isPaid && item.status !== "CANCELLED" && item.status !== "NO_SHOW";
+              !isPaid &&
+              (item.status === "CONFIRMED" ||
+                item.status === "IN_PROGRESS" ||
+                item.status === "COMPLETED");
             const customerName = item.customer_name ?? `Customer #${item.customer_id}`;
 
             return (
@@ -303,6 +344,21 @@ export function OwnerCalendarScreen() {
                         onPress={() =>
                           statusMutation.mutate({
                             appointmentId: item.id,
+                            status: "COMPLETED",
+                          })
+                        }
+                        style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                        testID={`owner-complete-appt-${item.id}`}
+                      >
+                        {t("staff.completeService")}
+                      </Button>
+                      <Button
+                        compact
+                        mode="outlined"
+                        disabled={isSuspended}
+                        onPress={() =>
+                          statusMutation.mutate({
+                            appointmentId: item.id,
                             status: "NO_SHOW",
                           })
                         }
@@ -311,35 +367,42 @@ export function OwnerCalendarScreen() {
                       >
                         {t("staff.markNoShow")}
                       </Button>
-                      <Button
-                        compact
-                        mode="text"
-                        disabled={isSuspended}
-                        textColor={theme.colors.error}
-                        onPress={() => setDeclineTarget(item)}
-                        testID={`owner-decline-appt-${item.id}`}
-                      >
-                        {t("bookings.cancelBooking")}
-                      </Button>
                     </>
                   ) : null}
 
                   {item.status === "IN_PROGRESS" ? (
-                    <Button
-                      compact
-                      mode="contained"
-                      disabled={isSuspended}
-                      onPress={() =>
-                        statusMutation.mutate({
-                          appointmentId: item.id,
-                          status: "COMPLETED",
-                        })
-                      }
-                      style={styles.actionBtn}
-                      testID={`owner-complete-appt-${item.id}`}
-                    >
-                      {t("staff.completeService")}
-                    </Button>
+                    <>
+                      <Button
+                        compact
+                        mode="contained"
+                        disabled={isSuspended}
+                        onPress={() =>
+                          statusMutation.mutate({
+                            appointmentId: item.id,
+                            status: "COMPLETED",
+                          })
+                        }
+                        style={styles.actionBtn}
+                        testID={`owner-complete-appt-${item.id}`}
+                      >
+                        {t("staff.completeService")}
+                      </Button>
+                      <Button
+                        compact
+                        mode="outlined"
+                        disabled={isSuspended}
+                        onPress={() =>
+                          statusMutation.mutate({
+                            appointmentId: item.id,
+                            status: "NO_SHOW",
+                          })
+                        }
+                        style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                        testID={`owner-noshow-appt-${item.id}`}
+                      >
+                        {t("staff.markNoShow")}
+                      </Button>
+                    </>
                   ) : null}
 
                   {canSettle ? (
@@ -406,9 +469,11 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.4, marginBottom: 8 },
   semi: { fontFamily: fontFamilies.semiBold },
   banner: { padding: 10, borderRadius: 12, borderWidth: 1, marginBottom: 8 },
+  rangeTabs: { marginBottom: 8 },
   filterStrip: { maxHeight: 40, minHeight: 38, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
   chipRow: { gap: 8, alignItems: "center" },
   filterPill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
+  onboardingCard: { padding: 20, borderRadius: 16, borderWidth: 1, alignItems: "center", gap: 12 },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 10 },
   card: { marginBottom: 8, padding: 14, borderRadius: 14, borderWidth: 1, gap: 8 },

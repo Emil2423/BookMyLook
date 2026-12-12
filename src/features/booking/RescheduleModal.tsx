@@ -45,7 +45,7 @@ function RescheduleDialogBody({
         appointmentId: appointment.id,
         payload: {
           start_datetime: selectedSlot.start_datetime,
-          staff_id: appointment.any_staff_requested ? null : appointment.staff_id,
+          staff_id: appointment.any_staff_requested ? null : (appointment.staff_id ?? null),
           any_staff_requested: appointment.any_staff_requested,
         },
       });

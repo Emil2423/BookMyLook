@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FlatList, Image, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
   Button,
@@ -11,14 +11,13 @@ import {
 } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
-import { resolveImageSource } from "@/assets/salonImages";
+import { getFallbackSalonImage } from "@/assets/salonImages";
+import { AppImage } from "@/components/AppImage";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { ImageUploadField } from "@/components/ImageUploadField";
-import { useAuthStore } from "@/store/authStore";
 import { fontFamilies } from "@/theme/tokens";
 import type { LocalFileAsset } from "@/types/models";
-import { JoinSalonScreen } from "./JoinSalonScreen";
 import {
   useDeletePortfolioPhotoMutation,
   useStaffPortfolioQuery,
@@ -28,19 +27,13 @@ import {
 export function PortfolioScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const user = useAuthStore((s) => s.user);
-  const staffProfile = user?.staff_profile ?? null;
 
   const [assets, setAssets] = useState<LocalFileAsset[]>([]);
   const [caption, setCaption] = useState("");
 
-  const portfolioQuery = useStaffPortfolioQuery(Boolean(staffProfile));
+  const portfolioQuery = useStaffPortfolioQuery(true);
   const uploadMutation = useUploadPortfolioPhotoMutation();
   const deleteMutation = useDeletePortfolioPhotoMutation();
-
-  if (!staffProfile) {
-    return <JoinSalonScreen />;
-  }
 
   const handleUpload = async () => {
     if (assets.length === 0) return;
@@ -115,34 +108,36 @@ export function PortfolioScreen() {
           onRefresh={() => void portfolioQuery.refetch()}
           refreshing={portfolioQuery.isRefetching}
           contentContainerStyle={styles.list}
-          renderItem={({ item }) => {
-            const imgSrc = resolveImageSource(item.image_url);
-            return (
-              <Surface
-                style={[
-                  styles.photoCard,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.outlineVariant,
-                  },
-                ]}
-                elevation={0}
-                testID={`portfolio-photo-${item.id}`}
-              >
-                {imgSrc ? <Image source={imgSrc} style={styles.image} resizeMode="cover" /> : null}
-                <View style={styles.photoRow}>
-                  <Text variant="bodyMedium" style={styles.caption}>
-                    {item.caption ?? ""}
-                  </Text>
-                  <IconButton
-                    icon="delete-outline"
-                    onPress={() => deleteMutation.mutate(item.id)}
-                    testID={`delete-portfolio-${item.id}`}
-                  />
-                </View>
-              </Surface>
-            );
-          }}
+          renderItem={({ item }) => (
+            <Surface
+              style={[
+                styles.photoCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outlineVariant,
+                },
+              ]}
+              elevation={0}
+              testID={`portfolio-photo-${item.id}`}
+            >
+              <AppImage
+                uri={item.image_url}
+                fallbackSource={getFallbackSalonImage(item.id)}
+                style={styles.image}
+                resizeMode="cover"
+              />
+              <View style={styles.photoRow}>
+                <Text variant="bodyMedium" style={styles.caption}>
+                  {item.caption ?? ""}
+                </Text>
+                <IconButton
+                  icon="delete-outline"
+                  onPress={() => deleteMutation.mutate(item.id)}
+                  testID={`delete-portfolio-${item.id}`}
+                />
+              </View>
+            </Surface>
+          )}
           ListEmptyComponent={<EmptyState title={t("staff.portfolioEmpty")} />}
         />
       )}
