@@ -75,14 +75,15 @@ describe("OwnerOverviewAndCalendar", () => {
 
     const createSpy = jest.spyOn(ownerApi, "createSalon");
 
-    const { getByTestId, findByText } = await renderWithProviders(<SalonFormScreen />);
+    const { getByTestId, findByTestId, findByText } = await renderWithProviders(<SalonFormScreen />);
 
     // GPS must NOT be requested on mount (NFR-08)
     expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
 
     // Blank submission triggers Zod errors and blocks submission
     await fireEvent.press(getByTestId("save-salon-btn"));
-    expect(await findByText(/Salon Name/i)).toBeTruthy();
+    expect(await findByTestId("salon-name-error")).toBeTruthy();
+    expect(await findByText(/Enter a valid email address/i)).toBeTruthy();
     expect(createSpy).not.toHaveBeenCalled();
 
     // Tap Use Current GPS
