@@ -56,15 +56,28 @@ export const serviceFormSchema = z.object({
 
 export type ServiceFormValues = z.infer<typeof serviceFormSchema>;
 
-export const addStaffSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .email({ error: () => i18n.t("auth.validation.emailInvalid") }),
-  full_name: z.string().optional(),
-  phone: z.string().optional(),
-  specialization: z.string().optional(),
-  service_ids: z.array(z.number().int()).default([]),
-});
+export const addStaffSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .email({ error: () => i18n.t("auth.validation.emailInvalid") }),
+    full_name: z.string().optional(),
+    phone: z.string().optional(),
+    password: z.string().optional(),
+    specialization: z.string().optional(),
+    service_ids: z.array(z.number().int()).default([]),
+  })
+  .superRefine((val, ctx) => {
+    const creatingNew = Boolean(val.full_name?.trim()) || Boolean(val.phone?.trim());
+    const pw = val.password?.trim() ?? "";
+    if ((creatingNew || pw.length > 0) && pw.length < 8) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["password"],
+        message: i18n.t("owner.staffPasswordRequired"),
+      });
+    }
+  });
 
 export type AddStaffFormValues = z.infer<typeof addStaffSchema>;

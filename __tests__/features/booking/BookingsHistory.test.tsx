@@ -79,7 +79,9 @@ describe("BookingsHistoryScreen", () => {
 
     // #4 is unreviewed COMPLETED, #5 is already reviewed COMPLETED
     expect(getByTestId("leave-review-4")).toBeTruthy();
-    expect(queryByTestId("leave-review-5")).toBeNull();
+    await waitFor(() => {
+      expect(queryByTestId("leave-review-5")).toBeNull();
+    });
 
     await fireEvent.press(getByTestId("leave-review-4"));
     await fireEvent.press(getByTestId("star-rate-5"));

@@ -3,7 +3,7 @@ import { favoritesApi } from "@/api/favorites";
 import { notificationsApi } from "@/api/notifications";
 import { reviewsApi } from "@/api/reviews";
 import { salonsApi } from "@/api/salons";
-import type { Salon, SalonFilterParams } from "@/types/models";
+import type { Favorite, Salon, SalonFilterParams } from "@/types/models";
 
 export function useCategoriesQuery() {
   return useQuery({
@@ -35,10 +35,11 @@ export function useSalonReviewsQuery(salonId: number) {
   });
 }
 
-export function useFavoritesQuery() {
+export function useFavoritesQuery(enabled = true) {
   return useQuery({
     queryKey: ["favorites"],
     queryFn: () => favoritesApi.list(),
+    enabled,
   });
 }
 
@@ -62,18 +63,51 @@ export function useToggleFavoriteMutation() {
       }
     },
     onMutate: async ({ salonId, isFavorite }) => {
-      await queryClient.cancelQueries({ queryKey: ["salons"] });
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ["salons"] }),
+        queryClient.cancelQueries({ queryKey: ["favorites"] }),
+      ]);
       const prevLists = queryClient.getQueriesData<Salon[]>({ queryKey: ["salons"] });
+      const prevFavorites = queryClient.getQueryData<Favorite[]>(["favorites"]);
+
+      let matchedSalon: Salon | undefined;
+      for (const [, list] of prevLists) {
+        matchedSalon = list?.find((s) => s.id === salonId);
+        if (matchedSalon) break;
+      }
+
       queryClient.setQueriesData<Salon[]>({ queryKey: ["salons"] }, (old) =>
         old?.map((s) => (s.id === salonId ? { ...s, is_favorite: !isFavorite } : s)),
       );
-      return { prevLists };
+      queryClient.setQueryData<Favorite[]>(["favorites"], (old) => {
+        if (!old) return old;
+        if (isFavorite) {
+          return old.filter((f) => f.salon_id !== salonId);
+        }
+        if (old.some((f) => f.salon_id === salonId)) {
+          return old;
+        }
+        return [
+          {
+            customer_id: 0,
+            salon_id: salonId,
+            created_at: new Date().toISOString(),
+            salon: matchedSalon ? { ...matchedSalon, is_favorite: true } : undefined,
+          },
+          ...old,
+        ];
+      });
+
+      return { prevLists, prevFavorites };
     },
     onError: (_err, _vars, context) => {
       if (context?.prevLists) {
         for (const [key, data] of context.prevLists) {
           queryClient.setQueryData(key, data);
         }
+      }
+      if (context?.prevFavorites !== undefined) {
+        queryClient.setQueryData(["favorites"], context.prevFavorites);
       }
     },
     onSettled: (_data, _err, vars) => {

@@ -1,5 +1,5 @@
 import React from "react";
-import { Image, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
@@ -12,7 +12,8 @@ import {
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
-import { resolveImageSource } from "@/assets/salonImages";
+import { getFallbackSalonImage, resolveImageSource } from "@/assets/salonImages";
+import { AppImage } from "@/components/AppImage";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { GenderBadge } from "@/components/GenderBadge";
@@ -162,7 +163,12 @@ export function OwnerOverviewScreen() {
                 >
                   {coverSrc ? (
                     <View style={styles.coverBox}>
-                      <Image source={coverSrc} style={styles.coverBanner} resizeMode="cover" />
+                      <AppImage
+                        uri={activeSalon?.cover_photo_url}
+                        fallbackSource={activeSalon ? getFallbackSalonImage(activeSalon.id) : undefined}
+                        style={styles.coverBanner}
+                        resizeMode="cover"
+                      />
                       <LinearGradient
                         colors={["transparent", "rgba(15, 15, 18, 0.36)"]}
                         locations={[0.5, 1]}
@@ -184,26 +190,6 @@ export function OwnerOverviewScreen() {
 
                     <View style={styles.badgeRow}>
                       <GenderBadge value={activeSalon.gender_type} />
-                      {activeSalon.invite_code ? (
-                        <View
-                          style={[
-                            styles.codeBadge,
-                            {
-                              backgroundColor: theme.colors.surfaceVariant,
-                              borderColor: theme.colors.outlineVariant,
-                            },
-                          ]}
-                        >
-                          <MaterialCommunityIcons
-                            name="key-outline"
-                            size={13}
-                            color={theme.colors.onSurfaceVariant}
-                          />
-                          <Text variant="labelSmall" style={{ color: theme.colors.onSurface }}>
-                            {activeSalon.invite_code}
-                          </Text>
-                        </View>
-                      ) : null}
                     </View>
 
                     <View style={styles.infoLine}>
@@ -361,15 +347,6 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   semi: { fontFamily: fontFamilies.semiBold },
   badgeRow: { flexDirection: "row", gap: 8, flexWrap: "wrap", alignItems: "center" },
-  codeBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
   infoLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   flex: { flex: 1 },
   banner: { padding: 12, borderRadius: 12, borderWidth: 1, gap: 4 },

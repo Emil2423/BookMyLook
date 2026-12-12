@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FlatList, Image, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import {
   ActivityIndicator,
   Button,
@@ -15,7 +15,8 @@ import {
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
-import { resolveImageSource } from "@/assets/salonImages";
+import { getFallbackSalonImage, resolveImageSource } from "@/assets/salonImages";
+import { AppImage } from "@/components/AppImage";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { StatusChip } from "@/components/StatusChip";
@@ -232,8 +233,9 @@ export function ApprovalsScreen() {
                     <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
                       {t("owner.registrationCert").toUpperCase()}
                     </Text>
-                    <Image
-                      source={certSrc}
+                    <AppImage
+                      uri={item.registration_certificate_url}
+                      fallbackSource={getFallbackSalonImage(item.id)}
                       style={styles.certImage}
                       resizeMode="cover"
                       testID={`admin-cert-preview-${item.id}`}

@@ -18,11 +18,9 @@ import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
-import { useAuthStore } from "@/store/authStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
 import type { TimeOffType } from "@/types/enums";
 import { formatDateTime } from "@/utils/format";
-import { JoinSalonScreen } from "./JoinSalonScreen";
 import {
   shiftSchema,
   timeOffSchema,
@@ -53,12 +51,10 @@ export function AvailabilityScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const locale = usePreferencesStore((s) => s.locale);
-  const user = useAuthStore((s) => s.user);
-  const staffProfile = user?.staff_profile ?? null;
   const [defaultRange] = useState(defaultTimeOffRange);
 
-  const shiftsQuery = useStaffShiftsQuery(Boolean(staffProfile));
-  const timeOffQuery = useStaffTimeOffQuery(Boolean(staffProfile));
+  const shiftsQuery = useStaffShiftsQuery(true);
+  const timeOffQuery = useStaffTimeOffQuery(true);
   const createShift = useCreateShiftMutation();
   const deleteShift = useDeleteShiftMutation();
   const createTimeOff = useCreateTimeOffMutation();
@@ -82,10 +78,6 @@ export function AvailabilityScreen() {
       reason: "",
     },
   });
-
-  if (!staffProfile) {
-    return <JoinSalonScreen />;
-  }
 
   const onCreateShift = async (values: ShiftFormValues) => {
     try {

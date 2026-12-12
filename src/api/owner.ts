@@ -9,6 +9,7 @@ import type {
   LocalFileAsset,
   OwnerAnalytics,
   PaginatedResponse,
+  Payment,
   Salon,
   SalonOperatingHour,
   SalonPhoto,
@@ -18,6 +19,17 @@ import type {
   StaffTimeOff,
 } from "@/types/models";
 import { apiClient } from "./client";
+import {
+  normalizeAppointment,
+  normalizeOperatingHour,
+  normalizeOwnerAnalytics,
+  normalizePayment,
+  normalizeSalon,
+  normalizeSalonPhoto,
+  normalizeService,
+  normalizeShift,
+  normalizeStaffProfile,
+} from "./normalizers";
 import { unwrapList } from "./unwrap";
 
 export interface SalonUpsertPayload {
@@ -70,39 +82,59 @@ function buildSalonBody(payload: Partial<SalonUpsertPayload>) {
 
 export const ownerApi = {
   async listSalons(): Promise<Salon[]> {
-    const { data } = await apiClient.get<Salon[] | PaginatedResponse<Salon>>("/owner/salons/");
-    return unwrapList(data);
+    const { data } = await apiClient.get<
+      Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+    >("/owner/salons/");
+    return unwrapList(data).map(normalizeSalon);
   },
 
   async createSalon(payload: SalonUpsertPayload): Promise<Salon> {
-    const { body, isMultipart } = buildSalonBody(payload);
-    const { data } = await apiClient.post<Salon>(
+    const prepared: SalonUpsertPayload = {
+      ...payload,
+      latitude: payload.latitude ?? 40.3777,
+      longitude: payload.longitude ?? 49.8519,
+    };
+    const { body, isMultipart } = buildSalonBody(prepared);
+    const { data } = await apiClient.post<Record<string, unknown>>(
       "/owner/salons/",
       body,
       isMultipart ? { headers: { "Content-Type": "multipart/form-data" } } : undefined,
     );
-    return data;
+    return normalizeSalon(data);
   },
 
   async updateSalon(salonId: number, payload: Partial<SalonUpsertPayload>): Promise<Salon> {
     const { body, isMultipart } = buildSalonBody(payload);
-    const { data } = await apiClient.patch<Salon>(
+    const { data } = await apiClient.patch<Record<string, unknown>>(
       `/owner/salons/${salonId}/`,
       body,
       isMultipart ? { headers: { "Content-Type": "multipart/form-data" } } : undefined,
     );
-    return data;
+    return normalizeSalon(data);
   },
 
   async saveOperatingHours(
     salonId: number,
     operatingHours: Omit<SalonOperatingHour, "id" | "salon_id">[],
   ): Promise<SalonOperatingHour[]> {
-    const { data } = await apiClient.put<SalonOperatingHour[]>(
+    const wireEntries = operatingHours.map((entry) => ({
+      day_of_week: entry.day_of_week,
+      open_time: entry.is_closed ? null : entry.open_time,
+      close_time: entry.is_closed ? null : entry.close_time,
+      is_closed: entry.is_closed,
+    }));
+    const { data } = await apiClient.put<Record<string, unknown>[]>(
       `/owner/salons/${salonId}/operating-hours/`,
-      { operating_hours: operatingHours },
+      { operating_hours: wireEntries },
     );
-    return data;
+    return unwrapList(data).map((row) => normalizeOperatingHour(row, salonId));
+  },
+
+  async listPhotos(salonId: number): Promise<SalonPhoto[]> {
+    const { data } = await apiClient.get<
+      Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+    >(`/owner/salons/${salonId}/photos/`);
+    return unwrapList(data).map((row) => normalizeSalonPhoto(row, salonId));
   },
 
   async uploadPhoto(salonId: number, image: LocalFileAsset): Promise<SalonPhoto> {
@@ -112,33 +144,33 @@ export const ownerApi = {
       name: image.name ?? "salon-gallery.jpg",
       type: image.type ?? "image/jpeg",
     } as unknown as Blob);
-    const { data } = await apiClient.post<SalonPhoto>(`/owner/salons/${salonId}/photos/`, formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
-    return data;
+    const { data } = await apiClient.post<Record<string, unknown>>(
+      `/owner/salons/${salonId}/photos/`,
+      formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      },
+    );
+    return normalizeSalonPhoto(data, salonId);
   },
 
   async deletePhoto(salonId: number, photoId: number): Promise<void> {
     await apiClient.delete(`/owner/salons/${salonId}/photos/${photoId}/`);
   },
 
-  async rotateInviteCode(salonId: number): Promise<{ invite_code: string }> {
-    const { data } = await apiClient.post<{ invite_code: string }>(
-      `/owner/salons/${salonId}/invite-code/`,
-    );
-    return data;
-  },
-
   async listServices(salonId: number): Promise<Service[]> {
-    const { data } = await apiClient.get<Service[] | PaginatedResponse<Service>>(
-      `/owner/salons/${salonId}/services/`,
-    );
-    return unwrapList(data);
+    const { data } = await apiClient.get<
+      Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+    >(`/owner/salons/${salonId}/services/`);
+    return unwrapList(data).map((row) => normalizeService(row, salonId));
   },
 
   async createService(salonId: number, payload: ServiceUpsertPayload): Promise<Service> {
-    const { data } = await apiClient.post<Service>(`/owner/salons/${salonId}/services/`, payload);
-    return data;
+    const { data } = await apiClient.post<Record<string, unknown>>(
+      `/owner/salons/${salonId}/services/`,
+      payload,
+    );
+    return normalizeService(data, salonId);
   },
 
   async updateService(
@@ -146,11 +178,11 @@ export const ownerApi = {
     serviceId: number,
     payload: Partial<ServiceUpsertPayload>,
   ): Promise<Service> {
-    const { data } = await apiClient.patch<Service>(
+    const { data } = await apiClient.patch<Record<string, unknown>>(
       `/owner/salons/${salonId}/services/${serviceId}/`,
       payload,
     );
-    return data;
+    return normalizeService(data, salonId);
   },
 
   async deleteService(salonId: number, serviceId: number): Promise<void> {
@@ -158,10 +190,10 @@ export const ownerApi = {
   },
 
   async listStaff(salonId: number): Promise<StaffProfile[]> {
-    const { data } = await apiClient.get<StaffProfile[] | PaginatedResponse<StaffProfile>>(
-      `/owner/salons/${salonId}/staff/`,
-    );
-    return unwrapList(data);
+    const { data } = await apiClient.get<
+      Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+    >(`/owner/salons/${salonId}/staff/`);
+    return unwrapList(data).map((row) => normalizeStaffProfile(row, salonId));
   },
 
   async addStaff(
@@ -170,15 +202,17 @@ export const ownerApi = {
       email: string;
       full_name?: string;
       phone?: string;
+      password?: string;
       specialization?: string;
+      bio?: string;
       service_ids: number[];
     },
   ): Promise<StaffProfile> {
-    const { data } = await apiClient.post<StaffProfile>(
+    const { data } = await apiClient.post<Record<string, unknown>>(
       `/owner/salons/${salonId}/staff/`,
       payload,
     );
-    return data;
+    return normalizeStaffProfile(data, salonId);
   },
 
   async updateStaff(
@@ -186,11 +220,11 @@ export const ownerApi = {
     staffId: number,
     payload: Partial<Pick<StaffProfile, "specialization" | "bio" | "service_ids" | "is_active">>,
   ): Promise<StaffProfile> {
-    const { data } = await apiClient.patch<StaffProfile>(
+    const { data } = await apiClient.patch<Record<string, unknown>>(
       `/owner/salons/${salonId}/staff/${staffId}/`,
       payload,
     );
-    return data;
+    return normalizeStaffProfile(data, salonId);
   },
 
   async removeStaff(salonId: number, staffId: number): Promise<void> {
@@ -202,11 +236,11 @@ export const ownerApi = {
     staffId: number,
     payload: Omit<StaffShift, "id" | "staff_id">,
   ): Promise<StaffShift> {
-    const { data } = await apiClient.post<StaffShift>(
+    const { data } = await apiClient.post<Record<string, unknown>>(
       `/owner/salons/${salonId}/staff/${staffId}/shifts/`,
       payload,
     );
-    return data;
+    return normalizeShift(data, staffId);
   },
 
   async addStaffTimeOff(
@@ -221,45 +255,38 @@ export const ownerApi = {
     return data;
   },
 
-  async getAppointments(
-    salonId: number,
-    params?: { staff_id?: number; status?: AppointmentStatus | "ALL" },
-  ): Promise<Appointment[]> {
-    const { data } = await apiClient.get<Appointment[] | PaginatedResponse<Appointment>>(
-      `/owner/salons/${salonId}/appointments/`,
-      { params },
-    );
-    return unwrapList(data);
-  },
-
   async updateAppointmentStatus(
-    salonId: number,
     appointmentId: number,
     payload: { status: AppointmentStatus; reason?: string },
   ): Promise<Appointment> {
-    const { data } = await apiClient.patch<Appointment>(
-      `/owner/salons/${salonId}/appointments/${appointmentId}/status/`,
-      payload,
+    const { data } = await apiClient.patch<Record<string, unknown>>(
+      `/staff/appointments/${appointmentId}/status/`,
+      { status: payload.status },
     );
-    return data;
+    return normalizeAppointment(data);
   },
 
   async settleAppointmentPayment(
-    salonId: number,
     appointmentId: number,
     method: PaymentMethod,
-  ): Promise<Appointment> {
-    const { data } = await apiClient.patch<Appointment>(
-      `/owner/salons/${salonId}/appointments/${appointmentId}/payment/`,
+  ): Promise<Payment> {
+    const { data } = await apiClient.patch<Record<string, unknown>>(
+      `/staff/appointments/${appointmentId}/payment/`,
       { method, status: "PAID" },
     );
-    return data;
+    return normalizePayment(data, appointmentId);
   },
 
-  async getAnalytics(salonId: number, period: "daily" | "monthly" = "daily"): Promise<OwnerAnalytics> {
-    const { data } = await apiClient.get<OwnerAnalytics>(`/owner/salons/${salonId}/analytics/`, {
-      params: { period },
-    });
-    return data;
+  async getAnalytics(
+    salonId: number,
+    period: "daily" | "monthly" = "daily",
+  ): Promise<OwnerAnalytics> {
+    const { data } = await apiClient.get<Record<string, unknown>>(
+      `/owner/salons/${salonId}/analytics/`,
+      {
+        params: { period },
+      },
+    );
+    return normalizeOwnerAnalytics(data);
   },
 };

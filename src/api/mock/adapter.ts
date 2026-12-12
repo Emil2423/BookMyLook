@@ -1,9 +1,14 @@
-import { AxiosError, AxiosHeaders, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
+import {
+  AxiosError,
+  AxiosHeaders,
+  type AxiosAdapter,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from "axios";
 import type {
   Appointment,
   AuditLog,
   NotificationItem,
-  OwnerAnalytics,
   Salon,
   SalonOperatingHour,
   StaffProfile,
@@ -11,12 +16,28 @@ import type {
 } from "@/types/models";
 import type { AppointmentStatus, GenderType, PaymentMethod, SalonStatus } from "@/types/enums";
 import { canModifyAppointment, toNumber } from "@/utils/booking";
+import { toDateKey } from "@/utils/format";
 import { haversineKm } from "@/utils/maps";
 import { normalizeRole } from "@/utils/role";
 import { getMockDb, nextMockId } from "./db";
+import type { MockDbState } from "./seed";
 import { generateSalonSlots } from "./slots";
 
 let fallbackSessionToken: string | null = null;
+
+const ALLOWED_STATUS_TRANSITIONS: Record<string, readonly AppointmentStatus[]> = {
+  PENDING: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["IN_PROGRESS", "COMPLETED", "NO_SHOW"],
+  IN_PROGRESS: ["COMPLETED", "NO_SHOW"],
+};
+
+const PAYMENT_SETTLEMENT_STATUSES = new Set<AppointmentStatus>([
+  "CONFIRMED",
+  "IN_PROGRESS",
+  "COMPLETED",
+]);
+
+const YYYY_MM_DD_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function setMockSessionToken(token: string | null): void {
   fallbackSessionToken = token;
@@ -134,6 +155,11 @@ function parseTokenUserId(token: string | null): number | null {
   return match ? Number(match[1]) : null;
 }
 
+function sanitizeUser(user: User & { password?: string }): User {
+  const { password: _pw, staff_profile: _sp, ...clean } = user;
+  return clean;
+}
+
 function getAuthenticatedUser(config: InternalAxiosRequestConfig): User | null {
   const db = getMockDb();
   const authHeader =
@@ -156,70 +182,210 @@ function requireUser(config: InternalAxiosRequestConfig): User {
   return user;
 }
 
-function sanitizeUser(user: User & { password?: string }): User {
-  const db = getMockDb();
-  const { password: _pw, ...clean } = user;
-  const staffProfile = db.staffProfiles.find((sp) => sp.user_id === user.id) ?? null;
-  if (clean.role === "STAFF") {
-    return {
-      ...clean,
-      staff_profile: staffProfile
-        ? {
-            ...staffProfile,
-            salon_name: db.salons.find((s) => s.id === staffProfile.salon_id)?.name,
-            portfolio_photos: db.staffPortfolioPhotos.filter((p) => p.staff_id === staffProfile.id),
-            shifts: db.staffShifts.filter((sh) => sh.staff_id === staffProfile.id),
-          }
-        : null,
-    };
-  }
-  return clean;
+function getSalonMinPrice(db: MockDbState, salonId: number): number | undefined {
+  const active = db.services.filter((s) => s.salon_id === salonId && s.is_active);
+  return active.length > 0 ? Math.min(...active.map((s) => toNumber(s.price))) : undefined;
 }
 
-function enrichSalon(salon: Salon, currentUserId: number | null, lat?: number, lng?: number): Salon {
-  const db = getMockDb();
-  const salonServices = db.services.filter((s) => s.salon_id === salon.id && s.is_active);
-  const minPrice =
-    salonServices.length > 0
-      ? Math.min(...salonServices.map((s) => toNumber(s.price)))
-      : undefined;
-  const reviewCount = db.reviews.filter((r) => r.salon_id === salon.id).length;
+function serializeSalonListItem(salon: Salon, lat?: number, lng?: number) {
   const distanceKm =
     lat !== undefined && lng !== undefined && salon.latitude !== null && salon.longitude !== null
       ? haversineKm(lat, lng, toNumber(salon.latitude), toNumber(salon.longitude))
-      : undefined;
-  const isFav =
-    currentUserId !== null &&
-    db.favorites.some((f) => f.customer_id === currentUserId && f.salon_id === salon.id);
+      : null;
 
   return {
-    ...salon,
-    min_price: minPrice,
-    review_count: reviewCount,
+    id: salon.id,
+    name: salon.name,
+    description: salon.description ?? "",
+    gender_type: salon.gender_type,
+    address: salon.address,
+    city: salon.city,
+    latitude: salon.latitude,
+    longitude: salon.longitude,
+    phone: salon.phone,
+    email: salon.email,
+    cover_photo_url: salon.cover_photo_url,
+    status: salon.status,
+    avg_rating: salon.avg_rating,
     distance_km: distanceKm,
-    is_favorite: isFav,
+    created_at: salon.created_at,
   };
 }
 
-function hydrateAppointment(appt: Appointment): Appointment {
-  const db = getMockDb();
+function serializeOwnerSalon(salon: Salon) {
+  return {
+    id: salon.id,
+    owner_id: salon.owner_id,
+    name: salon.name,
+    description: salon.description ?? "",
+    gender_type: salon.gender_type,
+    address: salon.address,
+    city: salon.city,
+    latitude: salon.latitude,
+    longitude: salon.longitude,
+    phone: salon.phone,
+    email: salon.email,
+    tax_id: salon.tax_id,
+    registration_certificate_url: salon.registration_certificate_url,
+    cover_photo_url: salon.cover_photo_url,
+    status: salon.status,
+    admin_note: salon.admin_note,
+    reviewed_at: salon.reviewed_at,
+    avg_rating: salon.avg_rating,
+    created_at: salon.created_at,
+  };
+}
+
+function serializeAdminSalon(db: MockDbState, salon: Salon) {
+  const owner = db.users.find((u) => u.id === salon.owner_id);
+  return {
+    ...serializeOwnerSalon(salon),
+    owner_email: owner?.email ?? salon.email,
+    reviewed_by_id: salon.reviewed_by,
+  };
+}
+
+function toWireTimeSeconds(value: string): string {
+  return value.length === 5 ? `${value}:00` : value;
+}
+
+function serializeAppointmentWire(
+  db: MockDbState,
+  appt: Appointment,
+  includeCustomer = false,
+) {
   const customer = db.users.find((u) => u.id === appt.customer_id);
   const salon = db.salons.find((s) => s.id === appt.salon_id);
   const staff = db.staffProfiles.find((sp) => sp.id === appt.staff_id);
-  const services = db.appointmentServices.filter((item) => item.appointment_id === appt.id);
+  const items = db.appointmentServices
+    .filter((item) => item.appointment_id === appt.id)
+    .map((item) => ({
+      id: item.id,
+      service_id: item.service_id,
+      service_name: item.service_name,
+      price_at_booking: item.price_at_booking,
+      duration_at_booking: item.duration_at_booking,
+    }));
   const payment = db.payments.find((p) => p.appointment_id === appt.id);
-  const hasReview = db.reviews.some((r) => r.appointment_id === appt.id);
-  return {
-    ...appt,
-    customer_name: customer?.full_name ?? appt.customer_name,
-    customer_phone: customer?.phone ?? appt.customer_phone,
+
+  const base = {
+    id: appt.id,
+    confirmation_code: appt.confirmation_code,
+    customer_id: appt.customer_id,
+    salon_id: appt.salon_id,
     salon_name: salon?.name ?? appt.salon_name,
-    salon_address: salon?.address ?? appt.salon_address,
-    staff_name: staff?.full_name ?? appt.staff_name,
-    services,
-    payment,
-    has_review: hasReview,
+    staff_id: appt.staff_id,
+    staff_name: staff?.full_name ?? appt.staff_name ?? null,
+    start_datetime: appt.start_datetime,
+    end_datetime: appt.end_datetime,
+    status: appt.status,
+    any_staff_requested: appt.any_staff_requested,
+    total_duration_minutes: appt.total_duration_minutes,
+    estimated_total_price: appt.estimated_total_price,
+    customer_note: appt.customer_note ?? "",
+    cancellation_reason: appt.cancellation_reason ?? "",
+    cancelled_at: appt.cancelled_at,
+    created_at: appt.created_at,
+    updated_at: appt.updated_at,
+    appointment_services: items,
+    payment: payment
+      ? {
+          id: payment.id,
+          amount: payment.amount,
+          method: payment.method,
+          status: payment.status,
+          paid_at: payment.paid_at,
+        }
+      : null,
   };
+
+  if (includeCustomer) {
+    return {
+      ...base,
+      customer_name: customer?.full_name ?? appt.customer_name,
+      customer_phone: customer?.phone ?? appt.customer_phone,
+    };
+  }
+  return base;
+}
+
+function serializeVoucherWire(db: MockDbState, appt: Appointment) {
+  const customer = db.users.find((u) => u.id === appt.customer_id);
+  const salon = db.salons.find((s) => s.id === appt.salon_id);
+  const staff = db.staffProfiles.find((sp) => sp.id === appt.staff_id);
+  const items = db.appointmentServices
+    .filter((item) => item.appointment_id === appt.id)
+    .map((item) => ({
+      id: item.id,
+      service_id: item.service_id,
+      service_name: item.service_name,
+      price_at_booking: item.price_at_booking,
+      duration_at_booking: item.duration_at_booking,
+    }));
+  const payment = db.payments.find((p) => p.appointment_id === appt.id);
+
+  return {
+    appointment_id: appt.id,
+    confirmation_code: appt.confirmation_code,
+    status: appt.status,
+    any_staff_requested: appt.any_staff_requested,
+    start_datetime: appt.start_datetime,
+    end_datetime: appt.end_datetime,
+    total_duration_minutes: appt.total_duration_minutes,
+    estimated_total_price: appt.estimated_total_price,
+    customer_note: appt.customer_note ?? "",
+    customer: {
+      id: appt.customer_id,
+      full_name: customer?.full_name ?? appt.customer_name ?? "",
+      phone: customer?.phone ?? appt.customer_phone ?? "",
+    },
+    salon: {
+      id: appt.salon_id,
+      name: salon?.name ?? appt.salon_name ?? "",
+      address: salon?.address ?? appt.salon_address ?? "",
+      city: salon?.city ?? "Baku",
+      phone: salon?.phone ?? "",
+    },
+    staff: staff
+      ? {
+          id: staff.id,
+          full_name: staff.full_name,
+          specialization: staff.specialization,
+        }
+      : null,
+    appointment_services: items,
+    payment: payment
+      ? {
+          id: payment.id,
+          amount: payment.amount,
+          method: payment.method,
+          status: payment.status,
+          paid_at: payment.paid_at,
+        }
+      : null,
+  };
+}
+
+function assertStaffOrSalonOwner(
+  config: InternalAxiosRequestConfig,
+  db: MockDbState,
+  actor: User,
+  salonId: number,
+): void {
+  const salon = db.salons.find((s) => s.id === salonId);
+  if (!salon) {
+    makeHttpError(config, 404, "Salon not found.");
+  }
+  const isOwner = actor.role === "OWNER" && salon.owner_id === actor.id;
+  const isStaffMember =
+    (actor.role === "STAFF" || actor.role === "OWNER") &&
+    db.staffProfiles.some((sp) => sp.user_id === actor.id && sp.salon_id === salonId && sp.is_active);
+  if (!isOwner && !isStaffMember) {
+    makeHttpError(config, 403, "You do not have permission to manage appointments for this salon.");
+  }
+  if (salon.status === "SUSPENDED") {
+    makeHttpError(config, 403, "Salon is suspended.");
+  }
 }
 
 function emitNotification(
@@ -254,6 +420,7 @@ function recordAudit(
     id: nextMockId(),
     actor_id: actor.id,
     actor_name: actor.full_name,
+    actor_email: actor.email,
     action,
     target_type: targetType,
     target_id: targetId,
@@ -290,10 +457,19 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const fullName = String(body.full_name ?? "").trim();
     const password = String(body.password ?? "");
     const role = normalizeRole(String(body.role ?? "CUSTOMER"));
-    if (role === "ADMIN") makeHttpError(config, 400, "Admin self-registration is not allowed.");
-    if (!email || !fullName || !password) makeHttpError(config, 400, "Missing required fields.");
+    if (role !== "CUSTOMER" && role !== "OWNER") {
+      makeHttpError(config, 400, {
+        role: ["Self-registration is only allowed for CUSTOMER or OWNER roles."],
+      });
+    }
+    if (!email || !fullName || !password || !phone) {
+      makeHttpError(config, 400, "Missing required fields.");
+    }
     if (db.users.some((u) => u.email.toLowerCase() === email)) {
       makeHttpError(config, 400, { email: ["A user with this email already exists."] });
+    }
+    if (db.users.some((u) => u.phone === phone)) {
+      makeHttpError(config, 400, { phone: ["A user with this phone number already exists."] });
     }
     const newUser: User & { password: string } = {
       id: nextMockId(),
@@ -303,14 +479,11 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       role,
       is_active: true,
       created_at: new Date().toISOString(),
-      last_login: new Date().toISOString(),
+      last_login: null,
       password,
     };
     db.users.push(newUser);
-    const access = buildToken(newUser.id, "access");
-    const refresh = buildToken(newUser.id, "refresh");
-    setMockSessionToken(access);
-    return makeResponse(config, 201, { access, refresh, user: sanitizeUser(newUser) });
+    return makeResponse(config, 201, sanitizeUser(newUser));
   }
 
   if (method === "POST" && path === "/auth/refresh/") {
@@ -345,15 +518,14 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const user = requireUser(config);
     if (method === "POST") {
       const token = String(body.expo_push_token ?? "");
-      const platform = (String(body.platform ?? "ANDROID").toUpperCase() === "IOS"
-        ? "IOS"
-        : "ANDROID") as "ANDROID" | "IOS";
+      const platform =
+        String(body.platform ?? "ANDROID").toUpperCase() === "IOS" ? "IOS" : "ANDROID";
       db.deviceTokens = db.deviceTokens.filter((dt) => dt.expo_push_token !== token);
       const created = {
         id: nextMockId(),
         user_id: user.id,
         expo_push_token: token,
-        platform,
+        platform: platform as "ANDROID" | "IOS",
         created_at: new Date().toISOString(),
       };
       db.deviceTokens.push(created);
@@ -378,7 +550,6 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   }
 
   if (method === "GET" && path === "/salons/") {
-    const currentUser = getAuthenticatedUser(config);
     const search = query.get("search")?.trim().toLowerCase() ?? "";
     const city = query.get("city")?.trim().toLowerCase() ?? "";
     const genderType = query.get("gender_type")?.toUpperCase();
@@ -390,12 +561,10 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const lng = query.get("lng") ? Number(query.get("lng")) : undefined;
     const radiusKm = query.get("radius_km") ? Number(query.get("radius_km")) : undefined;
 
-    let results = db.salons
-      .filter((s) => s.status === "APPROVED")
-      .map((s) => enrichSalon(s, currentUser?.id ?? null, lat, lng));
+    let matching = db.salons.filter((s) => s.status === "APPROVED");
 
     if (search) {
-      results = results.filter(
+      matching = matching.filter(
         (s) =>
           s.name.toLowerCase().includes(search) ||
           s.address.toLowerCase().includes(search) ||
@@ -403,10 +572,10 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       );
     }
     if (city) {
-      results = results.filter((s) => s.city.toLowerCase() === city);
+      matching = matching.filter((s) => s.city.toLowerCase() === city);
     }
     if (genderType && genderType !== "ALL") {
-      results = results.filter((s) => s.gender_type === genderType);
+      matching = matching.filter((s) => s.gender_type === genderType);
     }
     if (categoryId) {
       const matchingSalonIds = new Set(
@@ -414,59 +583,114 @@ export const mockAdapter: AxiosAdapter = async (config) => {
           .filter((svc) => svc.is_active && svc.category_id === categoryId)
           .map((svc) => svc.salon_id),
       );
-      results = results.filter((s) => matchingSalonIds.has(s.id));
+      matching = matching.filter((s) => matchingSalonIds.has(s.id));
     }
     if (minRating !== undefined) {
-      results = results.filter((s) => toNumber(s.avg_rating) >= minRating);
+      matching = matching.filter((s) => toNumber(s.avg_rating) >= minRating);
     }
     if (minPrice !== undefined) {
-      results = results.filter((s) => s.min_price !== undefined && toNumber(s.min_price) >= minPrice);
+      matching = matching.filter((s) => {
+        const minP = getSalonMinPrice(db, s.id);
+        return minP !== undefined && minP >= minPrice;
+      });
     }
     if (maxPrice !== undefined) {
-      results = results.filter((s) => s.min_price !== undefined && toNumber(s.min_price) <= maxPrice);
-    }
-    if (lat !== undefined && lng !== undefined) {
-      if (radiusKm !== undefined) {
-        results = results.filter((s) => (s.distance_km ?? 999) <= radiusKm);
-      }
-      results.sort((a, b) => (a.distance_km ?? 999) - (b.distance_km ?? 999));
+      matching = matching.filter((s) => {
+        const minP = getSalonMinPrice(db, s.id);
+        return minP !== undefined && minP <= maxPrice;
+      });
     }
 
-    return makeResponse(config, 200, results);
+    let wireList = matching.map((s) => serializeSalonListItem(s, lat, lng));
+    if (lat !== undefined && lng !== undefined) {
+      if (radiusKm !== undefined) {
+        wireList = wireList.filter((s) => (s.distance_km ?? 999) <= radiusKm);
+      }
+      wireList.sort((a, b) => (a.distance_km ?? 999) - (b.distance_km ?? 999));
+    }
+
+    return makeResponse(config, 200, wireList);
   }
 
   const salonDetailMatch = path.match(/^\/salons\/(\d+)\/$/);
   if (method === "GET" && salonDetailMatch) {
-    const currentUser = getAuthenticatedUser(config);
     const salonId = Number(salonDetailMatch[1]);
-    const salon = db.salons.find((s) => s.id === salonId);
+    const salon = db.salons.find((s) => s.id === salonId && s.status === "APPROVED");
     if (!salon) makeHttpError(config, 404, "Salon not found.");
 
-    const enriched = enrichSalon(salon, currentUser?.id ?? null);
+    const salonReviews = db.reviews
+      .filter((r) => r.salon_id === salonId)
+      .map((r) => ({
+        ...r,
+        photos: db.reviewPhotos
+          .filter((p) => p.review_id === r.id)
+          .map((p) => ({ id: p.id, image_url: p.image_url })),
+      }));
+
     return makeResponse(config, 200, {
-      ...enriched,
-      operating_hours: db.operatingHours.filter((oh) => oh.salon_id === salonId),
-      photos: db.salonPhotos.filter((p) => p.salon_id === salonId),
+      id: salon.id,
+      name: salon.name,
+      description: salon.description ?? "",
+      gender_type: salon.gender_type,
+      address: salon.address,
+      city: salon.city,
+      latitude: salon.latitude,
+      longitude: salon.longitude,
+      phone: salon.phone,
+      email: salon.email,
+      cover_photo_url: salon.cover_photo_url,
+      status: salon.status,
+      avg_rating: salon.avg_rating,
+      created_at: salon.created_at,
+      operating_hours: db.operatingHours
+        .filter((oh) => oh.salon_id === salonId)
+        .map((oh) => ({
+          id: oh.id,
+          day_of_week: oh.day_of_week,
+          open_time: toWireTimeSeconds(oh.open_time),
+          close_time: toWireTimeSeconds(oh.close_time),
+          is_closed: oh.is_closed,
+        })),
+      photos: db.salonPhotos
+        .filter((p) => p.salon_id === salonId)
+        .map((p) => ({ id: p.id, image_url: p.image_url, uploaded_at: p.uploaded_at })),
       services: db.services
         .filter((s) => s.salon_id === salonId && s.is_active)
         .map((svc) => ({
-          ...svc,
+          id: svc.id,
+          category_id: svc.category_id,
           category_name: db.categories.find((c) => c.id === svc.category_id)?.name,
+          name: svc.name,
+          description: svc.description ?? "",
+          gender_applicability: svc.gender_applicability,
+          price: svc.price,
+          duration_minutes: svc.duration_minutes,
+          is_active: svc.is_active,
         })),
-      staff: db.staffProfiles
+      staff_profiles: db.staffProfiles
         .filter((sp) => sp.salon_id === salonId && sp.is_active)
         .map((sp) => ({
-          ...sp,
-          portfolio_photos: db.staffPortfolioPhotos.filter((p) => p.staff_id === sp.id),
-          shifts: db.staffShifts.filter((sh) => sh.staff_id === sp.id),
+          id: sp.id,
+          user_id: sp.user_id,
+          full_name: sp.full_name,
+          specialization: sp.specialization,
+          bio: sp.bio ?? "",
+          avg_rating: sp.avg_rating,
+          joined_at: sp.joined_at,
+          service_ids: sp.service_ids,
+          portfolio_photos: db.staffPortfolioPhotos
+            .filter((p) => p.staff_id === sp.id)
+            .map((p) => ({ id: p.id, image_url: p.image_url, caption: p.caption ?? "" })),
         })),
+      reviews: salonReviews.slice(0, 10),
+      review_count: salonReviews.length,
     });
   }
 
   const salonSlotsMatch = path.match(/^\/salons\/(\d+)\/slots\/$/);
   if (method === "GET" && salonSlotsMatch) {
     const salonId = Number(salonSlotsMatch[1]);
-    const dateStr = query.get("date") ?? new Date().toISOString().slice(0, 10);
+    const dateStr = query.get("date") ?? toDateKey(new Date());
     const serviceIdsRaw = query.get("service_ids") ?? "";
     const serviceIds = serviceIdsRaw
       .split(",")
@@ -474,7 +698,18 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       .filter((n) => Number.isFinite(n) && n > 0);
     const staffIdRaw = query.get("staff_id");
     const staffId = staffIdRaw ? Number(staffIdRaw) : undefined;
-    return makeResponse(config, 200, generateSalonSlots(db, salonId, dateStr, serviceIds, staffId));
+    const rawSlots = generateSalonSlots(db, salonId, dateStr, serviceIds, staffId);
+    return makeResponse(
+      config,
+      200,
+      rawSlots
+        .filter((sl) => sl.available_staff_ids.length > 0)
+        .map((sl) => ({
+          start_datetime: sl.start_datetime,
+          end_datetime: sl.end_datetime,
+          available_staff_ids: sl.available_staff_ids,
+        })),
+    );
   }
 
   const salonReviewsMatch = path.match(/^\/salons\/(\d+)\/reviews\/$/);
@@ -485,7 +720,12 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       200,
       db.reviews
         .filter((r) => r.salon_id === salonId)
-        .map((r) => ({ ...r, photos: db.reviewPhotos.filter((p) => p.review_id === r.id) })),
+        .map((r) => ({
+          ...r,
+          photos: db.reviewPhotos
+            .filter((p) => p.review_id === r.id)
+            .map((p) => ({ id: p.id, image_url: p.image_url })),
+        })),
     );
   }
 
@@ -497,8 +737,10 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         .map((f) => {
           const salon = db.salons.find((s) => s.id === f.salon_id);
           return {
-            ...f,
-            salon: salon ? enrichSalon(salon, user.id) : undefined,
+            id: f.salon_id,
+            salon_id: f.salon_id,
+            salon: salon ? serializeSalonListItem(salon) : undefined,
+            created_at: f.created_at,
           };
         });
       return makeResponse(config, 200, favs);
@@ -512,7 +754,13 @@ export const mockAdapter: AxiosAdapter = async (config) => {
           created_at: new Date().toISOString(),
         });
       }
-      return makeResponse(config, 201, { customer_id: user.id, salon_id: salonId });
+      const salon = db.salons.find((s) => s.id === salonId);
+      return makeResponse(config, 201, {
+        id: salonId,
+        salon_id: salonId,
+        salon: salon ? serializeSalonListItem(salon) : undefined,
+        created_at: new Date().toISOString(),
+      });
     }
   }
 
@@ -531,34 +779,32 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     if (method === "GET") {
       const mine = db.appointments
         .filter((a) => a.customer_id === user.id)
-        .map(hydrateAppointment)
-        .sort((a, b) => new Date(b.start_datetime).getTime() - new Date(a.start_datetime).getTime());
+        .sort((a, b) => new Date(b.start_datetime).getTime() - new Date(a.start_datetime).getTime())
+        .map((a) => serializeAppointmentWire(db, a));
       return makeResponse(config, 200, mine);
     }
 
     if (method === "POST") {
       const salonId = Number(body.salon_id);
       const serviceIds = (body.service_ids as number[]) ?? [];
-      const anyStaff = Boolean(body.any_staff_requested);
+      const requestedStaffId =
+        body.staff_id !== undefined && body.staff_id !== null && Number(body.staff_id) > 0
+          ? Number(body.staff_id)
+          : undefined;
+      const anyStaff = requestedStaffId === undefined;
       const startIso = String(body.start_datetime ?? "");
       const startDate = new Date(startIso);
-      const dateStr = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(
-        2,
-        "0",
-      )}-${String(startDate.getDate()).padStart(2, "0")}`;
+      const dateStr = toDateKey(startDate);
 
-      const services = db.services.filter((s) => s.salon_id === salonId && serviceIds.includes(s.id));
+      const services = db.services.filter(
+        (s) => s.salon_id === salonId && serviceIds.includes(s.id) && s.is_active,
+      );
       if (services.length === 0) makeHttpError(config, 400, "Select at least one valid service.");
 
       const totalDuration = services.reduce((acc, s) => acc + s.duration_minutes, 0);
       const totalPrice = services.reduce((acc, s) => acc + toNumber(s.price), 0);
       const endIso = new Date(startDate.getTime() + totalDuration * 60 * 1000).toISOString();
 
-      if (!anyStaff && (!body.staff_id || Number(body.staff_id) <= 0)) {
-        makeHttpError(config, 400, "Please select a specialist or choose any available specialist.");
-      }
-
-      const requestedStaffId = anyStaff ? undefined : Number(body.staff_id);
       const slots = generateSalonSlots(db, salonId, dateStr, serviceIds, requestedStaffId);
       const matchingSlot = slots.find(
         (sl) => Math.abs(new Date(sl.start_datetime).getTime() - startDate.getTime()) < 60 * 1000,
@@ -626,7 +872,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         );
       }
 
-      return makeResponse(config, 201, hydrateAppointment(newAppt));
+      return makeResponse(config, 201, serializeAppointmentWire(db, newAppt));
     }
   }
 
@@ -636,7 +882,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const apptId = Number(voucherMatch[1]);
     const appt = db.appointments.find((a) => a.id === apptId);
     if (!appt) makeHttpError(config, 404, "Appointment not found.");
-    return makeResponse(config, 200, hydrateAppointment(appt));
+    return makeResponse(config, 200, serializeVoucherWire(db, appt));
   }
 
   const cancelMatch = path.match(/^\/appointments\/(\d+)\/cancel\/$/);
@@ -661,7 +907,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       "Appointment Cancelled",
       `Appointment ${appt.confirmation_code} has been cancelled.`,
     );
-    return makeResponse(config, 200, hydrateAppointment(appt));
+    return makeResponse(config, 200, serializeAppointmentWire(db, appt));
   }
 
   const rescheduleMatch = path.match(/^\/appointments\/(\d+)\/reschedule\/$/);
@@ -675,21 +921,19 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       makeHttpError(config, 400, "Rescheduling requires at least 2 hours notice.");
     }
 
-    const startIso = String(body.start_datetime ?? "");
+    const startIso = String(body.new_start_datetime ?? body.start_datetime ?? "");
     const startDate = new Date(startIso);
     const endIso = new Date(startDate.getTime() + appt.total_duration_minutes * 60 * 1000).toISOString();
-    const anyStaff =
-      body.any_staff_requested !== undefined
-        ? Boolean(body.any_staff_requested)
-        : appt.any_staff_requested;
+    const explicitStaffId =
+      body.staff_id !== undefined && body.staff_id !== null && Number(body.staff_id) > 0
+        ? Number(body.staff_id)
+        : null;
+    const anyStaff = explicitStaffId !== null ? false : appt.any_staff_requested;
 
-    let staffId = body.staff_id ? Number(body.staff_id) : appt.staff_id;
+    let staffId = explicitStaffId ?? appt.staff_id;
 
-    if (anyStaff && !body.staff_id) {
-      const dateStr = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(
-        2,
-        "0",
-      )}-${String(startDate.getDate()).padStart(2, "0")}`;
+    if (explicitStaffId === null && appt.any_staff_requested) {
+      const dateStr = toDateKey(startDate);
       const svcIds = db.appointmentServices
         .filter((item) => item.appointment_id === appt.id)
         .map((item) => item.service_id);
@@ -724,7 +968,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     appt.staff_id = staffId;
     appt.any_staff_requested = anyStaff;
     appt.updated_at = new Date().toISOString();
-    return makeResponse(config, 200, hydrateAppointment(appt));
+    return makeResponse(config, 200, serializeAppointmentWire(db, appt));
   }
 
   if (method === "POST" && path === "/reviews/") {
@@ -740,7 +984,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       makeHttpError(config, 400, "Appointment has already been reviewed.");
     }
     const reviewId = nextMockId();
-    const rawPhotos = body.photos ? (Array.isArray(body.photos) ? body.photos : [body.photos]) : [];
+    const rawInput = body.review_photos ?? body.photos;
+    const rawPhotos = rawInput ? (Array.isArray(rawInput) ? rawInput : [rawInput]) : [];
     const photos = rawPhotos.map((p, idx) => {
       const photo = {
         id: nextMockId(),
@@ -748,7 +993,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         image_url: extractImageUri(p, `rev-${reviewId}-${idx}`),
       };
       db.reviewPhotos.push(photo);
-      return photo;
+      return { id: photo.id, image_url: photo.image_url };
     });
     const review = {
       id: reviewId,
@@ -763,7 +1008,10 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       created_at: new Date().toISOString(),
       photos,
     };
-    db.reviews.unshift(review);
+    db.reviews.unshift({
+      ...review,
+      photos: db.reviewPhotos.filter((p) => p.review_id === reviewId),
+    });
     return makeResponse(config, 201, review);
   }
 
@@ -788,80 +1036,66 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   if (method === "POST" && path === "/notifications/read-all/") {
     const user = requireUser(config);
+    let updatedCount = 0;
     for (const n of db.notifications) {
-      if (n.user_id === user.id) n.is_read = true;
+      if (n.user_id === user.id && !n.is_read) {
+        n.is_read = true;
+        updatedCount += 1;
+      }
     }
-    return makeResponse(config, 200, { ok: true });
+    return makeResponse(config, 200, { updated_count: updatedCount });
   }
 
   // ---------------- STAFF PORTAL ----------------
-  if (method === "POST" && path === "/staff/join-salon/") {
-    const user = requireUser(config);
-    const code = String(body.invite_code ?? "").trim().toUpperCase();
-    const salon = db.salons.find((s) => s.invite_code?.toUpperCase() === code);
-    if (!salon) {
-      makeHttpError(config, 404, "Invalid salon invite code.");
-    }
-    let profile = db.staffProfiles.find((sp) => sp.user_id === user.id);
-    if (!profile) {
-      const salonServices = db.services.filter((s) => s.salon_id === salon.id).map((s) => s.id);
-      profile = {
-        id: nextMockId(),
-        user_id: user.id,
-        salon_id: salon.id,
-        salon_name: salon.name,
-        full_name: user.full_name,
-        email: user.email,
-        phone: user.phone,
-        specialization: body.specialization ? String(body.specialization) : "Stylist",
-        bio: body.bio ? String(body.bio) : null,
-        avg_rating: 5.0,
-        is_active: true,
-        joined_at: new Date().toISOString().slice(0, 10),
-        service_ids: salonServices,
-      };
-      db.staffProfiles.push(profile);
-      for (let d = 0; d < 7; d++) {
-        db.staffShifts.push({
-          id: nextMockId(),
-          staff_id: profile.id,
-          day_of_week: d,
-          start_time: "09:00",
-          end_time: "19:00",
-        });
-      }
-    }
-    return makeResponse(config, 200, profile);
-  }
-
   if (method === "GET" && path === "/staff/schedule/") {
     const user = requireUser(config);
-    const staff = db.staffProfiles.find((sp) => sp.user_id === user.id);
-    if (!staff) return makeResponse(config, 200, []);
-    const from = query.get("from");
-    const to = query.get("to");
+    const staff = db.staffProfiles.find((sp) => sp.user_id === user.id && sp.is_active);
+    if (!staff) {
+      makeHttpError(config, 404, "No active staff profile found for this user.");
+    }
+
+    const from = query.get("from")?.trim();
+    const to = query.get("to")?.trim();
+    if (from && !YYYY_MM_DD_RE.test(from)) {
+      makeHttpError(config, 400, { from: ["from must be in YYYY-MM-DD format."] });
+    }
+    if (to && !YYYY_MM_DD_RE.test(to)) {
+      makeHttpError(config, 400, { to: ["to must be in YYYY-MM-DD format."] });
+    }
+    if (from && to && from > to) {
+      makeHttpError(config, 400, { to: ["to date must be on or after from date."] });
+    }
+
     let items = db.appointments.filter((a) => a.staff_id === staff.id);
-    if (from) items = items.filter((a) => a.start_datetime >= from);
-    if (to) items = items.filter((a) => a.start_datetime <= to);
+    if (from) items = items.filter((a) => toDateKey(new Date(a.start_datetime)) >= from);
+    if (to) items = items.filter((a) => toDateKey(new Date(a.start_datetime)) <= to);
     return makeResponse(
       config,
       200,
       items
-        .map(hydrateAppointment)
-        .sort((a, b) => new Date(a.start_datetime).getTime() - new Date(b.start_datetime).getTime()),
+        .sort((a, b) => new Date(a.start_datetime).getTime() - new Date(b.start_datetime).getTime())
+        .map((a) => serializeAppointmentWire(db, a, true)),
     );
   }
 
   const staffApptStatusMatch = path.match(/^\/staff\/appointments\/(\d+)\/status\/$/);
   if (method === "PATCH" && staffApptStatusMatch) {
-    requireUser(config);
+    const actor = requireUser(config);
     const apptId = Number(staffApptStatusMatch[1]);
     const appt = db.appointments.find((a) => a.id === apptId);
     if (!appt) makeHttpError(config, 404, "Appointment not found.");
-    const nextStatus = String(body.status) as AppointmentStatus;
+    assertStaffOrSalonOwner(config, db, actor, appt.salon_id);
+
+    const nextStatus = String(body.status ?? "").trim().toUpperCase() as AppointmentStatus;
+    const allowedTargets = ALLOWED_STATUS_TRANSITIONS[appt.status] ?? [];
+    if (!allowedTargets.includes(nextStatus)) {
+      makeHttpError(config, 400, {
+        status: [`Cannot transition appointment from ${appt.status} to ${nextStatus}.`],
+      });
+    }
+
     appt.status = nextStatus;
     if (nextStatus === "CANCELLED") {
-      appt.cancellation_reason = body.reason ? String(body.reason) : null;
       appt.cancelled_at = new Date().toISOString();
     }
     appt.updated_at = new Date().toISOString();
@@ -872,34 +1106,70 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       `Appointment ${nextStatus}`,
       `Your booking ${appt.confirmation_code} is now ${nextStatus}.`,
     );
-    return makeResponse(config, 200, hydrateAppointment(appt));
+    return makeResponse(config, 200, serializeAppointmentWire(db, appt, true));
   }
 
   const staffApptPayMatch = path.match(/^\/staff\/appointments\/(\d+)\/payment\/$/);
   if (method === "PATCH" && staffApptPayMatch) {
-    requireUser(config);
+    const actor = requireUser(config);
     const apptId = Number(staffApptPayMatch[1]);
     const appt = db.appointments.find((a) => a.id === apptId);
     if (!appt) makeHttpError(config, 404, "Appointment not found.");
-    const methodVal = String(body.method ?? "CASH") as PaymentMethod;
-    const pay = db.payments.find((p) => p.appointment_id === apptId);
-    if (pay) {
+    assertStaffOrSalonOwner(config, db, actor, appt.salon_id);
+
+    if (!PAYMENT_SETTLEMENT_STATUSES.has(appt.status)) {
+      makeHttpError(config, 400, {
+        status: [`Cannot settle payment for appointment with status ${appt.status}.`],
+      });
+    }
+
+    const methodVal = String(body.method ?? "CASH").toUpperCase() as PaymentMethod;
+    let pay = db.payments.find((p) => p.appointment_id === apptId);
+    if (!pay) {
+      pay = {
+        id: nextMockId(),
+        appointment_id: apptId,
+        amount: appt.estimated_total_price,
+        method: methodVal,
+        status: "PAID",
+        paid_at: new Date().toISOString(),
+      };
+      db.payments.push(pay);
+    } else {
+      if (pay.status === "PAID") {
+        makeHttpError(config, 400, { status: ["Payment has already been marked as PAID."] });
+      }
       pay.method = methodVal;
       pay.status = "PAID";
       pay.paid_at = new Date().toISOString();
     }
-    return makeResponse(config, 200, hydrateAppointment(appt));
+
+    return makeResponse(config, 200, {
+      id: pay.id,
+      appointment_id: pay.appointment_id,
+      amount: pay.amount,
+      method: pay.method,
+      status: pay.status,
+      paid_at: pay.paid_at,
+    });
   }
 
   if (path === "/staff/shifts/") {
     const user = requireUser(config);
-    const staff = db.staffProfiles.find((sp) => sp.user_id === user.id);
-    if (!staff) return makeResponse(config, 200, []);
+    const staff = db.staffProfiles.find((sp) => sp.user_id === user.id && sp.is_active);
+    if (!staff) makeHttpError(config, 404, "No active staff profile found for this user.");
     if (method === "GET") {
       return makeResponse(
         config,
         200,
-        db.staffShifts.filter((sh) => sh.staff_id === staff.id),
+        db.staffShifts
+          .filter((sh) => sh.staff_id === staff.id)
+          .map((sh) => ({
+            id: sh.id,
+            day_of_week: sh.day_of_week,
+            start_time: toWireTimeSeconds(sh.start_time),
+            end_time: toWireTimeSeconds(sh.end_time),
+          })),
       );
     }
     if (method === "POST") {
@@ -911,7 +1181,12 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         end_time: String(body.end_time),
       };
       db.staffShifts.push(shift);
-      return makeResponse(config, 201, shift);
+      return makeResponse(config, 201, {
+        id: shift.id,
+        day_of_week: shift.day_of_week,
+        start_time: toWireTimeSeconds(shift.start_time),
+        end_time: toWireTimeSeconds(shift.end_time),
+      });
     }
   }
 
@@ -923,7 +1198,12 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       const shift = db.staffShifts.find((s) => s.id === id);
       if (!shift) makeHttpError(config, 404, "Shift not found.");
       Object.assign(shift, body);
-      return makeResponse(config, 200, shift);
+      return makeResponse(config, 200, {
+        id: shift.id,
+        day_of_week: shift.day_of_week,
+        start_time: toWireTimeSeconds(shift.start_time),
+        end_time: toWireTimeSeconds(shift.end_time),
+      });
     }
     if (method === "DELETE") {
       db.staffShifts = db.staffShifts.filter((s) => s.id !== id);
@@ -933,13 +1213,21 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   if (path === "/staff/time-off/") {
     const user = requireUser(config);
-    const staff = db.staffProfiles.find((sp) => sp.user_id === user.id);
-    if (!staff) return makeResponse(config, 200, []);
+    const staff = db.staffProfiles.find((sp) => sp.user_id === user.id && sp.is_active);
+    if (!staff) makeHttpError(config, 404, "No active staff profile found for this user.");
     if (method === "GET") {
       return makeResponse(
         config,
         200,
-        db.staffTimeOff.filter((t) => t.staff_id === staff.id),
+        db.staffTimeOff
+          .filter((t) => t.staff_id === staff.id)
+          .map((t) => ({
+            id: t.id,
+            start_datetime: t.start_datetime,
+            end_datetime: t.end_datetime,
+            type: t.type,
+            reason: t.reason ?? "",
+          })),
       );
     }
     if (method === "POST") {
@@ -952,7 +1240,13 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         reason: body.reason ? String(body.reason) : null,
       };
       db.staffTimeOff.push(created);
-      return makeResponse(config, 201, created);
+      return makeResponse(config, 201, {
+        id: created.id,
+        start_datetime: created.start_datetime,
+        end_datetime: created.end_datetime,
+        type: created.type,
+        reason: created.reason ?? "",
+      });
     }
   }
 
@@ -966,13 +1260,15 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   if (path === "/staff/portfolio-photos/") {
     const user = requireUser(config);
-    const staff = db.staffProfiles.find((sp) => sp.user_id === user.id);
-    if (!staff) return makeResponse(config, 200, []);
+    const staff = db.staffProfiles.find((sp) => sp.user_id === user.id && sp.is_active);
+    if (!staff) makeHttpError(config, 404, "No active staff profile found for this user.");
     if (method === "GET") {
       return makeResponse(
         config,
         200,
-        db.staffPortfolioPhotos.filter((p) => p.staff_id === staff.id),
+        db.staffPortfolioPhotos
+          .filter((p) => p.staff_id === staff.id)
+          .map((p) => ({ id: p.id, image_url: p.image_url, caption: p.caption ?? "" })),
       );
     }
     if (method === "POST") {
@@ -980,11 +1276,15 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       const created = {
         id,
         staff_id: staff.id,
-        image_url: extractImageUri(body.image, `portfolio-${id}`),
+        image_url: extractImageUri(body.image ?? body.image_url, `portfolio-${id}`),
         caption: body.caption ? String(body.caption) : null,
       };
       db.staffPortfolioPhotos.push(created);
-      return makeResponse(config, 201, created);
+      return makeResponse(config, 201, {
+        id: created.id,
+        image_url: created.image_url,
+        caption: created.caption ?? "",
+      });
     }
   }
 
@@ -1002,14 +1302,19 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     if (method === "GET") {
       const owned = db.salons
         .filter((s) => s.owner_id === user.id)
-        .map((s) => ({
-          ...enrichSalon(s, user.id),
-          operating_hours: db.operatingHours.filter((oh) => oh.salon_id === s.id),
-          photos: db.salonPhotos.filter((p) => p.salon_id === s.id),
-        }));
+        .map(serializeOwnerSalon);
       return makeResponse(config, 200, owned);
     }
     if (method === "POST") {
+      const lat = body.latitude !== undefined && body.latitude !== "" ? Number(body.latitude) : NaN;
+      const lng = body.longitude !== undefined && body.longitude !== "" ? Number(body.longitude) : NaN;
+      if (!Number.isFinite(lat)) {
+        makeHttpError(config, 400, { latitude: ["A valid number is required."] });
+      }
+      if (!Number.isFinite(lng)) {
+        makeHttpError(config, 400, { longitude: ["A valid number is required."] });
+      }
+
       const id = nextMockId();
       const created: Salon = {
         id,
@@ -1017,11 +1322,11 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         reviewed_by: null,
         name: String(body.name ?? ""),
         description: body.description ? String(body.description) : null,
-        gender_type: (String(body.gender_type ?? "UNISEX") as GenderType),
+        gender_type: String(body.gender_type ?? "UNISEX") as GenderType,
         address: String(body.address ?? ""),
         city: String(body.city ?? "Baku"),
-        latitude: body.latitude !== undefined ? Number(body.latitude) : 40.3777,
-        longitude: body.longitude !== undefined ? Number(body.longitude) : 49.8519,
+        latitude: lat,
+        longitude: lng,
         phone: String(body.phone ?? ""),
         email: String(body.email ?? ""),
         tax_id: String(body.tax_id ?? ""),
@@ -1031,26 +1336,17 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         ),
         cover_photo_url: body.cover_photo
           ? extractImageUri(body.cover_photo, `cover-${id}`)
-          : (body.cover_photo_url ? String(body.cover_photo_url) : null),
+          : body.cover_photo_url
+            ? String(body.cover_photo_url)
+            : null,
         status: "PENDING",
         admin_note: null,
         reviewed_at: null,
         avg_rating: 0,
         created_at: new Date().toISOString(),
-        invite_code: `BML-SALON-${id}`,
       };
       db.salons.push(created);
-      for (let d = 0; d < 7; d++) {
-        db.operatingHours.push({
-          id: nextMockId(),
-          salon_id: id,
-          day_of_week: d,
-          open_time: "09:00",
-          close_time: "20:00",
-          is_closed: false,
-        });
-      }
-      return makeResponse(config, 201, created);
+      return makeResponse(config, 201, serializeOwnerSalon(created));
     }
   }
 
@@ -1084,10 +1380,10 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     if (body.cover_photo) {
       salon.cover_photo_url = extractImageUri(body.cover_photo, `cover-${salonId}`);
     }
-    if (salon.status === "CHANGES_REQUESTED" || salon.status === "REJECTED") {
+    if (salon.status === "CHANGES_REQUESTED") {
       salon.status = "PENDING";
     }
-    return makeResponse(config, 200, salon);
+    return makeResponse(config, 200, serializeOwnerSalon(salon));
   }
 
   const ownerHoursMatch = path.match(/^\/owner\/salons\/(\d+)\/operating-hours\/$/);
@@ -1100,35 +1396,57 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const incoming = (body.operating_hours as SalonOperatingHour[]) ?? [];
     db.operatingHours = db.operatingHours.filter((oh) => oh.salon_id !== salonId);
     const saved = incoming.map((item) => {
+      const isClosed = Boolean(item.is_closed);
       const row = {
         id: nextMockId(),
         salon_id: salonId,
         day_of_week: Number(item.day_of_week),
-        open_time: String(item.open_time),
-        close_time: String(item.close_time),
-        is_closed: Boolean(item.is_closed),
+        open_time: isClosed ? "00:00" : String(item.open_time ?? "09:00"),
+        close_time: isClosed ? "00:00" : String(item.close_time ?? "20:00"),
+        is_closed: isClosed,
       };
       db.operatingHours.push(row);
-      return row;
+      return {
+        id: row.id,
+        day_of_week: row.day_of_week,
+        open_time: toWireTimeSeconds(row.open_time),
+        close_time: toWireTimeSeconds(row.close_time),
+        is_closed: row.is_closed,
+      };
     });
     return makeResponse(config, 200, saved);
   }
 
   const ownerPhotosMatch = path.match(/^\/owner\/salons\/(\d+)\/photos\/$/);
-  if (method === "POST" && ownerPhotosMatch) {
+  if (ownerPhotosMatch) {
     requireUser(config);
     const salonId = Number(ownerPhotosMatch[1]);
-    const targetSalon = db.salons.find((s) => s.id === salonId);
-    if (targetSalon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
-    const id = nextMockId();
-    const photo = {
-      id,
-      salon_id: salonId,
-      image_url: extractImageUri(body.image, `salon-photo-${id}`),
-      uploaded_at: new Date().toISOString(),
-    };
-    db.salonPhotos.push(photo);
-    return makeResponse(config, 201, photo);
+    if (method === "GET") {
+      return makeResponse(
+        config,
+        200,
+        db.salonPhotos
+          .filter((p) => p.salon_id === salonId)
+          .map((p) => ({ id: p.id, image_url: p.image_url, uploaded_at: p.uploaded_at })),
+      );
+    }
+    if (method === "POST") {
+      const targetSalon = db.salons.find((s) => s.id === salonId);
+      if (targetSalon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
+      const id = nextMockId();
+      const photo = {
+        id,
+        salon_id: salonId,
+        image_url: extractImageUri(body.image ?? body.image_url, `salon-photo-${id}`),
+        uploaded_at: new Date().toISOString(),
+      };
+      db.salonPhotos.push(photo);
+      return makeResponse(config, 201, {
+        id: photo.id,
+        image_url: photo.image_url,
+        uploaded_at: photo.uploaded_at,
+      });
+    }
   }
 
   const ownerPhotoDeleteMatch = path.match(/^\/owner\/salons\/(\d+)\/photos\/(\d+)\/$/);
@@ -1140,18 +1458,6 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const photoId = Number(ownerPhotoDeleteMatch[2]);
     db.salonPhotos = db.salonPhotos.filter((p) => p.id !== photoId);
     return makeResponse(config, 204, null);
-  }
-
-  const ownerInviteMatch = path.match(/^\/owner\/salons\/(\d+)\/invite-code\/$/);
-  if (method === "POST" && ownerInviteMatch) {
-    requireUser(config);
-    const salonId = Number(ownerInviteMatch[1]);
-    const salon = db.salons.find((s) => s.id === salonId);
-    if (!salon) makeHttpError(config, 404, "Salon not found.");
-    if (salon.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
-    const nextCode = `BML-${salonId}-${String(nextMockId()).slice(-3)}`;
-    salon.invite_code = nextCode;
-    return makeResponse(config, 200, { invite_code: nextCode });
   }
 
   const ownerServicesMatch = path.match(/^\/owner\/salons\/(\d+)\/services\/$/);
@@ -1172,9 +1478,10 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         id: nextMockId(),
         salon_id: salonId,
         category_id: Number(body.category_id),
+        category_name: db.categories.find((c) => c.id === Number(body.category_id))?.name,
         name: String(body.name ?? ""),
-        description: body.description ? String(body.description) : null,
-        gender_applicability: (String(body.gender_applicability ?? "ALL") as "MEN" | "WOMEN" | "ALL"),
+        description: body.description ? String(body.description) : "",
+        gender_applicability: String(body.gender_applicability ?? "ALL") as "MEN" | "WOMEN" | "ALL",
         price: Number(body.price),
         duration_minutes: Number(body.duration_minutes),
         is_active: body.is_active !== undefined ? Boolean(body.is_active) : true,
@@ -1205,7 +1512,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   const ownerStaffMatch = path.match(/^\/owner\/salons\/(\d+)\/staff\/$/);
   if (ownerStaffMatch) {
-    requireUser(config);
+    const actor = requireUser(config);
     const salonId = Number(ownerStaffMatch[1]);
     if (method === "GET") {
       return makeResponse(
@@ -1214,8 +1521,18 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         db.staffProfiles
           .filter((sp) => sp.salon_id === salonId)
           .map((sp) => ({
-            ...sp,
-            shifts: db.staffShifts.filter((sh) => sh.staff_id === sp.id),
+            id: sp.id,
+            user_id: sp.user_id,
+            full_name: sp.full_name,
+            email: sp.email,
+            phone: sp.phone,
+            role: db.users.find((u) => u.id === sp.user_id)?.role ?? "STAFF",
+            specialization: sp.specialization,
+            bio: sp.bio ?? "",
+            avg_rating: sp.avg_rating,
+            is_active: sp.is_active,
+            joined_at: sp.joined_at,
+            service_ids: sp.service_ids,
           })),
       );
     }
@@ -1223,37 +1540,79 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       const salon = db.salons.find((s) => s.id === salonId);
       if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
       const email = String(body.email ?? "").trim().toLowerCase();
-      let user = db.users.find((u) => u.email.toLowerCase() === email);
-      if (!user) {
-        user = {
+      const fullName = typeof body.full_name === "string" ? body.full_name.trim() : "";
+      const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+      const password = typeof body.password === "string" ? body.password : "";
+
+      let targetUser = db.users.find((u) => u.email.toLowerCase() === email);
+      if (targetUser) {
+        const isEligible =
+          targetUser.role === "STAFF" ||
+          (targetUser.id === actor.id && targetUser.role === "OWNER");
+        if (!isEligible) {
+          makeHttpError(config, 400, {
+            email: ["Only STAFF accounts or your own OWNER account can be linked as stylist."],
+          });
+        }
+      } else {
+        if (!email || !fullName || !phone || password.length < 8) {
+          makeHttpError(config, 400, {
+            password: [
+              "full_name, phone, and a password (min 8 chars) are required to create a new staff account.",
+            ],
+          });
+        }
+        targetUser = {
           id: nextMockId(),
-          full_name: String(body.full_name ?? "Salon Specialist"),
-          email: email || `staff.${nextMockId()}@bookmylook.az`,
-          phone: String(body.phone ?? "+994500000000"),
+          full_name: fullName,
+          email,
+          phone,
           role: "STAFF",
           is_active: true,
           created_at: new Date().toISOString(),
           last_login: null,
-          password: "Password123!",
+          password,
         };
-        db.users.push(user);
+        db.users.push(targetUser);
       }
+
+      const existing = db.staffProfiles.find(
+        (sp) => sp.user_id === targetUser!.id && sp.salon_id === salonId,
+      );
+      if (existing) {
+        makeHttpError(config, 409, "User is already assigned to this salon.");
+      }
+
       const profile: StaffProfile = {
         id: nextMockId(),
-        user_id: user.id,
+        user_id: targetUser.id,
         salon_id: salonId,
-        full_name: user.full_name,
-        email: user.email,
-        phone: user.phone,
-        specialization: String(body.specialization ?? "Stylist"),
+        salon_name: salon?.name,
+        full_name: targetUser.full_name,
+        email: targetUser.email,
+        phone: targetUser.phone,
+        specialization: String(body.specialization ?? ""),
         bio: body.bio ? String(body.bio) : null,
-        avg_rating: 5.0,
+        avg_rating: 0,
         is_active: true,
-        joined_at: new Date().toISOString().slice(0, 10),
-        service_ids: (body.service_ids as number[]) ?? [],
+        joined_at: new Date().toISOString(),
+        service_ids: Array.isArray(body.service_ids) ? (body.service_ids as number[]) : [],
       };
       db.staffProfiles.push(profile);
-      return makeResponse(config, 201, profile);
+      return makeResponse(config, 201, {
+        id: profile.id,
+        user_id: profile.user_id,
+        full_name: profile.full_name,
+        email: profile.email,
+        phone: profile.phone,
+        role: targetUser.role,
+        specialization: profile.specialization,
+        bio: profile.bio ?? "",
+        avg_rating: profile.avg_rating,
+        is_active: profile.is_active,
+        joined_at: profile.joined_at,
+        service_ids: profile.service_ids,
+      });
     }
   }
 
@@ -1268,7 +1627,20 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       const sp = db.staffProfiles.find((p) => p.id === staffId);
       if (!sp) makeHttpError(config, 404, "Staff member not found.");
       Object.assign(sp, body);
-      return makeResponse(config, 200, sp);
+      return makeResponse(config, 200, {
+        id: sp.id,
+        user_id: sp.user_id,
+        full_name: sp.full_name,
+        email: sp.email,
+        phone: sp.phone,
+        role: db.users.find((u) => u.id === sp.user_id)?.role ?? "STAFF",
+        specialization: sp.specialization,
+        bio: sp.bio ?? "",
+        avg_rating: sp.avg_rating,
+        is_active: sp.is_active,
+        joined_at: sp.joined_at,
+        service_ids: sp.service_ids,
+      });
     }
     if (method === "DELETE") {
       db.staffProfiles = db.staffProfiles.filter((p) => p.id !== staffId);
@@ -1285,7 +1657,14 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       return makeResponse(
         config,
         200,
-        db.staffShifts.filter((s) => s.staff_id === staffId),
+        db.staffShifts
+          .filter((s) => s.staff_id === staffId)
+          .map((s) => ({
+            id: s.id,
+            day_of_week: s.day_of_week,
+            start_time: toWireTimeSeconds(s.start_time),
+            end_time: toWireTimeSeconds(s.end_time),
+          })),
       );
     }
     if (method === "POST") {
@@ -1299,7 +1678,12 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         end_time: String(body.end_time),
       };
       db.staffShifts.push(created);
-      return makeResponse(config, 201, created);
+      return makeResponse(config, 201, {
+        id: created.id,
+        day_of_week: created.day_of_week,
+        start_time: toWireTimeSeconds(created.start_time),
+        end_time: toWireTimeSeconds(created.end_time),
+      });
     }
   }
 
@@ -1311,7 +1695,15 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       return makeResponse(
         config,
         200,
-        db.staffTimeOff.filter((item) => item.staff_id === staffId),
+        db.staffTimeOff
+          .filter((item) => item.staff_id === staffId)
+          .map((item) => ({
+            id: item.id,
+            start_datetime: item.start_datetime,
+            end_datetime: item.end_datetime,
+            type: item.type,
+            reason: item.reason ?? "",
+          })),
       );
     }
     if (method === "POST") {
@@ -1327,64 +1719,14 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         reason: body.reason ? String(body.reason) : null,
       };
       db.staffTimeOff.push(created);
-      return makeResponse(config, 201, created);
+      return makeResponse(config, 201, {
+        id: created.id,
+        start_datetime: created.start_datetime,
+        end_datetime: created.end_datetime,
+        type: created.type,
+        reason: created.reason ?? "",
+      });
     }
-  }
-
-  const ownerApptsMatch = path.match(/^\/owner\/salons\/(\d+)\/appointments\/$/);
-  if (method === "GET" && ownerApptsMatch) {
-    requireUser(config);
-    const salonId = Number(ownerApptsMatch[1]);
-    const staffId = query.get("staff_id") ? Number(query.get("staff_id")) : undefined;
-    const statusFilter = query.get("status")?.toUpperCase();
-    let list = db.appointments.filter((a) => a.salon_id === salonId);
-    if (staffId) list = list.filter((a) => a.staff_id === staffId);
-    if (statusFilter && statusFilter !== "ALL") list = list.filter((a) => a.status === statusFilter);
-    return makeResponse(config, 200, list.map(hydrateAppointment));
-  }
-
-  const ownerApptStatusMatch = path.match(/^\/owner\/salons\/(\d+)\/appointments\/(\d+)\/status\/$/);
-  if (method === "PATCH" && ownerApptStatusMatch) {
-    requireUser(config);
-    const salonId = Number(ownerApptStatusMatch[1]);
-    const salon = db.salons.find((s) => s.id === salonId);
-    if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
-    const apptId = Number(ownerApptStatusMatch[2]);
-    const appt = db.appointments.find((a) => a.id === apptId);
-    if (!appt) makeHttpError(config, 404, "Appointment not found.");
-    const nextStatus = String(body.status) as AppointmentStatus;
-    appt.status = nextStatus;
-    if (nextStatus === "CANCELLED") {
-      appt.cancellation_reason = body.reason ? String(body.reason) : null;
-      appt.cancelled_at = new Date().toISOString();
-    }
-    appt.updated_at = new Date().toISOString();
-    emitNotification(
-      appt.customer_id,
-      appt.id,
-      nextStatus === "CONFIRMED" ? "BOOKING_CONFIRMED" : "STATUS_CHANGED",
-      `Appointment ${nextStatus}`,
-      `Your booking ${appt.confirmation_code} is now ${nextStatus}.`,
-    );
-    return makeResponse(config, 200, hydrateAppointment(appt));
-  }
-
-  const ownerApptPaymentMatch = path.match(/^\/owner\/salons\/(\d+)\/appointments\/(\d+)\/payment\/$/);
-  if (method === "PATCH" && ownerApptPaymentMatch) {
-    requireUser(config);
-    const salonId = Number(ownerApptPaymentMatch[1]);
-    const salon = db.salons.find((s) => s.id === salonId);
-    if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
-    const apptId = Number(ownerApptPaymentMatch[2]);
-    const appt = db.appointments.find((a) => a.id === apptId);
-    if (!appt) makeHttpError(config, 404, "Appointment not found.");
-    const pay = db.payments.find((p) => p.appointment_id === apptId);
-    if (pay) {
-      pay.method = String(body.method ?? "CASH") as PaymentMethod;
-      pay.status = "PAID";
-      pay.paid_at = new Date().toISOString();
-    }
-    return makeResponse(config, 200, hydrateAppointment(appt));
   }
 
   const ownerAnalyticsMatch = path.match(/^\/owner\/salons\/(\d+)\/analytics\/$/);
@@ -1392,9 +1734,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     requireUser(config);
     const salonId = Number(ownerAnalyticsMatch[1]);
     const period = query.get("period") === "monthly" ? "monthly" : "daily";
-    const appts = db.appointments.filter((a) => a.salon_id === salonId).map(hydrateAppointment);
+    const appts = db.appointments.filter((a) => a.salon_id === salonId);
 
-    const statusBreakdown: Record<AppointmentStatus, number> = {
+    const volumeByStatus: Record<AppointmentStatus, number> = {
       PENDING: 0,
       CONFIRMED: 0,
       IN_PROGRESS: 0,
@@ -1404,68 +1746,73 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     };
 
     let totalRevenue = 0;
-    let paidRevenue = 0;
-    let unpaidRevenue = 0;
-    const hourCounts = new Map<string, number>();
+    const hourCounts = new Map<number, number>();
+    const seriesBuckets = new Map<string, { revenue: number; appointment_count: number }>();
 
     for (const a of appts) {
-      statusBreakdown[a.status] += 1;
-      const amount = toNumber(a.estimated_total_price);
-      if (a.status !== "CANCELLED" && a.status !== "NO_SHOW") {
+      volumeByStatus[a.status] += 1;
+      const pay = db.payments.find((p) => p.appointment_id === a.id);
+      const isPaidCompleted = a.status === "COMPLETED" && pay?.status === "PAID";
+      const amount = pay ? toNumber(pay.amount) : toNumber(a.estimated_total_price);
+
+      if (isPaidCompleted) {
         totalRevenue += amount;
-        if (a.payment?.status === "PAID") {
-          paidRevenue += amount;
-        } else {
-          unpaidRevenue += amount;
-        }
+        const dt = new Date(a.start_datetime);
+        const bucketKey =
+          period === "daily" ? toDateKey(dt) : toDateKey(dt).slice(0, 7);
+        const existing = seriesBuckets.get(bucketKey) ?? { revenue: 0, appointment_count: 0 };
+        existing.revenue += amount;
+        existing.appointment_count += 1;
+        seriesBuckets.set(bucketKey, existing);
       }
-      const hourLabel = `${String(new Date(a.start_datetime).getHours()).padStart(2, "0")}:00`;
-      hourCounts.set(hourLabel, (hourCounts.get(hourLabel) ?? 0) + 1);
+
+      if (a.status !== "CANCELLED" && a.status !== "NO_SHOW") {
+        const hourNum = new Date(a.start_datetime).getHours();
+        hourCounts.set(hourNum, (hourCounts.get(hourNum) ?? 0) + 1);
+      }
     }
 
     const peakHours = Array.from(hourCounts.entries())
-      .map(([hour, count]) => ({ hour, count }))
-      .sort((a, b) => a.hour.localeCompare(b.hour));
+      .map(([hour, appointment_count]) => ({ hour, appointment_count }))
+      .sort((a, b) => b.appointment_count - a.appointment_count || a.hour - b.hour);
 
     const topStaff = db.staffProfiles
       .filter((sp) => sp.salon_id === salonId)
       .map((sp) => {
-        const staffAppts = appts.filter((a) => a.staff_id === sp.id && a.status === "COMPLETED");
-        const rev = staffAppts.reduce((acc, a) => acc + toNumber(a.estimated_total_price), 0);
+        const nonCancelled = appts.filter(
+          (a) => a.staff_id === sp.id && a.status !== "CANCELLED" && a.status !== "NO_SHOW",
+        );
+        const completed = nonCancelled.filter((a) => a.status === "COMPLETED");
+        const rev = completed.reduce((acc, a) => {
+          const pay = db.payments.find((p) => p.appointment_id === a.id);
+          return pay?.status === "PAID" ? acc + toNumber(pay.amount) : acc;
+        }, 0);
         return {
           staff_id: sp.id,
           full_name: sp.full_name,
-          completed_count: staffAppts.length,
-          revenue: rev,
-          avg_rating: sp.avg_rating,
+          appointment_count: nonCancelled.length,
+          completed_count: completed.length,
+          revenue: rev.toFixed(2),
         };
       })
       .sort((a, b) => toNumber(b.revenue) - toNumber(a.revenue));
 
-    const analytics: OwnerAnalytics = {
-      period,
-      total_revenue: totalRevenue,
-      paid_revenue: paidRevenue,
-      unpaid_revenue: unpaidRevenue,
-      total_appointments: appts.length,
-      status_breakdown: statusBreakdown,
-      revenue_series:
-        period === "daily"
-          ? [
-              { label: "Mon", revenue: Math.round(totalRevenue * 0.25), appointments: 2 },
-              { label: "Tue", revenue: Math.round(totalRevenue * 0.35), appointments: 3 },
-              { label: "Wed", revenue: Math.round(totalRevenue * 0.4), appointments: appts.length },
-            ]
-          : [
-              { label: "Oct", revenue: 1420, appointments: 38 },
-              { label: "Nov", revenue: 1890, appointments: 49 },
-              { label: "Dec", revenue: totalRevenue + 640, appointments: appts.length + 14 },
-            ],
-      peak_hours: peakHours.length > 0 ? peakHours : [{ hour: "14:00", count: 1 }],
-      top_staff: topStaff,
-    };
+    const revenueSeries = Array.from(seriesBuckets.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([bucket, val]) => ({
+        period: bucket,
+        revenue: val.revenue.toFixed(2),
+        appointment_count: val.appointment_count,
+      }));
 
-    return makeResponse(config, 200, analytics);
+    return makeResponse(config, 200, {
+      period,
+      total_revenue: totalRevenue.toFixed(2),
+      revenue_series: revenueSeries,
+      volume_by_status: volumeByStatus,
+      peak_hours: peakHours,
+      top_staff: topStaff,
+    });
   }
 
   // ---------------- ADMIN PORTAL ----------------
@@ -1474,7 +1821,11 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const status = query.get("status")?.toUpperCase();
     const list =
       status && status !== "ALL" ? db.salons.filter((s) => s.status === status) : db.salons;
-    return makeResponse(config, 200, list);
+    return makeResponse(
+      config,
+      200,
+      list.map((s) => serializeAdminSalon(db, s)),
+    );
   }
 
   const adminSalonReviewMatch = path.match(/^\/admin\/salons\/(\d+)\/review\/$/);
@@ -1498,7 +1849,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     salon.reviewed_by = actor.id;
     salon.reviewed_at = new Date().toISOString();
     recordAudit(actor, `SALON_${nextStatus}`, "SALON", salon.id, { admin_note: note });
-    return makeResponse(config, 200, salon);
+    return makeResponse(config, 200, serializeAdminSalon(db, salon));
   }
 
   if (method === "GET" && path === "/admin/users/") {
@@ -1529,7 +1880,23 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   if (method === "GET" && path === "/admin/audit-logs/") {
     requireUser(config);
-    return makeResponse(config, 200, db.auditLogs);
+    return makeResponse(
+      config,
+      200,
+      db.auditLogs.map((l) => {
+        const actor = db.users.find((u) => u.id === l.actor_id);
+        return {
+          id: l.id,
+          actor_id: l.actor_id,
+          actor_email: l.actor_email ?? actor?.email ?? "",
+          action: l.action,
+          target_type: l.target_type,
+          target_id: l.target_id,
+          details: l.details,
+          created_at: l.created_at,
+        };
+      }),
+    );
   }
 
   if (path === "/admin/categories/") {

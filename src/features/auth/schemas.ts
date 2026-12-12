@@ -17,7 +17,7 @@ export const registerSchema = z.object({
     .min(7, { error: () => i18n.t("auth.validation.phoneInvalid") })
     .max(20, { error: () => i18n.t("auth.validation.phoneInvalid") }),
   password: z.string().min(8, { error: () => i18n.t("auth.validation.passwordMin") }),
-  role: z.enum(["CUSTOMER", "STAFF", "OWNER"]),
+  role: z.enum(["CUSTOMER", "OWNER"]),
 });
 
 export type RegisterFormValues = z.infer<typeof registerSchema>;

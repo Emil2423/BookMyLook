@@ -5,8 +5,10 @@ import { mockAdapter } from "./mock/adapter";
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://localhost:8000/api";
 
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, "");
+
 export function isMockApiEnabled(): boolean {
-  return process.env.EXPO_PUBLIC_USE_MOCK_API !== "false";
+  return process.env.EXPO_PUBLIC_USE_MOCK_API === "true";
 }
 
 interface AuthHooks {

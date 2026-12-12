@@ -20,27 +20,56 @@ export function normalizeApiError(error: unknown): ApiError {
 
   if (isAxiosError(error)) {
     const status = error.response?.status ?? 0;
-    const data = error.response?.data as Record<string, unknown> | undefined;
+    const data = error.response?.data as unknown;
     const fieldErrors: Record<string, string[]> = {};
     let message = error.message || "Request failed";
 
-    if (data && typeof data === "object") {
-      if (typeof data.detail === "string" && data.detail.trim()) {
-        message = data.detail;
-      } else if (typeof data.message === "string" && data.message.trim()) {
-        message = data.message;
-      } else {
-        const collected: string[] = [];
-        for (const [key, val] of Object.entries(data)) {
-          if (Array.isArray(val)) {
-            const list = val.map((item) => String(item));
-            fieldErrors[key] = list;
-            collected.push(...list);
-          } else if (typeof val === "string") {
-            fieldErrors[key] = [val];
-            collected.push(val);
+    const collectRecord = (record: Record<string, unknown>, collected: string[]) => {
+      for (const [key, val] of Object.entries(record)) {
+        if (Array.isArray(val)) {
+          const list = val.map((item) => String(item));
+          fieldErrors[key] = list;
+          collected.push(...list);
+        } else if (typeof val === "string") {
+          fieldErrors[key] = [val];
+          collected.push(val);
+        } else if (val && typeof val === "object") {
+          const nested = Object.values(val as Record<string, unknown>).flatMap((v) =>
+            Array.isArray(v) ? v.map(String) : typeof v === "string" ? [v] : [],
+          );
+          if (nested.length > 0) {
+            fieldErrors[key] = nested;
+            collected.push(...nested);
           }
         }
+      }
+    };
+
+    if (Array.isArray(data)) {
+      const list = data.map((item) => String(item)).filter((s) => s.trim().length > 0);
+      if (list.length > 0) {
+        fieldErrors.non_field_errors = list;
+        message = list[0];
+      }
+    } else if (data && typeof data === "object") {
+      const record = data as Record<string, unknown>;
+      if (typeof record.detail === "string" && record.detail.trim()) {
+        message = record.detail;
+      } else if (Array.isArray(record.detail) && record.detail.length > 0) {
+        const list = record.detail.map((item) => String(item));
+        fieldErrors.detail = list;
+        message = list[0];
+      } else if (record.detail && typeof record.detail === "object") {
+        const collected: string[] = [];
+        collectRecord(record.detail as Record<string, unknown>, collected);
+        if (collected.length > 0) {
+          message = collected[0];
+        }
+      } else if (typeof record.message === "string" && record.message.trim()) {
+        message = record.message;
+      } else {
+        const collected: string[] = [];
+        collectRecord(record, collected);
         if (collected.length > 0) {
           message = collected[0];
         }

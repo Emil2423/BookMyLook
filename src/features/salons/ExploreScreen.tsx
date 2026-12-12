@@ -23,12 +23,14 @@ import {
   ScalePressable,
 } from "@/components/motion";
 import { useLocation } from "@/hooks/useLocation";
+import { useAuthStore } from "@/store/authStore";
 import { fontFamilies, shadows } from "@/theme/tokens";
 import type { GenderType } from "@/types/enums";
 import type { SalonFilterParams } from "@/types/models";
 import { FilterSheet } from "./FilterSheet";
 import {
   useCategoriesQuery,
+  useFavoritesQuery,
   useSalonsQuery,
   useToggleFavoriteMutation,
   useUnreadNotificationsCount,
@@ -71,10 +73,14 @@ export function ExploreScreen() {
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
+  const role = useAuthStore((s) => s.role);
   const categoriesQuery = useCategoriesQuery();
   const salonsQuery = useSalonsQuery(filters);
+  const favoritesQuery = useFavoritesQuery(role === "CUSTOMER");
   const unreadQuery = useUnreadNotificationsCount();
   const favMutation = useToggleFavoriteMutation();
+
+  const favoriteIds = new Set((favoritesQuery.data ?? []).map((f) => f.salon_id));
 
   const handleUseLocation = async () => {
     const resolved = await requestLocation();
@@ -325,18 +331,23 @@ export function ExploreScreen() {
             showsVerticalScrollIndicator={false}
             onRefresh={() => void salonsQuery.refetch()}
             refreshing={salonsQuery.isRefetching}
-            renderItem={({ item, index }) => (
-              <View style={isWide ? styles.gridItem : undefined}>
-                <SalonCard
-                  salon={item}
-                  index={index}
-                  onPress={() => router.push(`/(customer)/salon/${item.id}`)}
-                  onToggleFavorite={() =>
-                    favMutation.mutate({ salonId: item.id, isFavorite: Boolean(item.is_favorite) })
-                  }
-                />
-              </View>
-            )}
+            renderItem={({ item, index }) => {
+              const isFavorite = favoritesQuery.data
+                ? favoriteIds.has(item.id)
+                : Boolean(item.is_favorite);
+              return (
+                <View style={isWide ? styles.gridItem : undefined}>
+                  <SalonCard
+                    salon={{ ...item, is_favorite: isFavorite }}
+                    index={index}
+                    onPress={() => router.push(`/(customer)/salon/${item.id}`)}
+                    onToggleFavorite={() =>
+                      favMutation.mutate({ salonId: item.id, isFavorite })
+                    }
+                  />
+                </View>
+              );
+            }}
             ListEmptyComponent={
               <EmptyState
                 icon="store-search-outline"

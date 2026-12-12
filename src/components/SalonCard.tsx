@@ -1,10 +1,11 @@
 import React from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import { resolveImageSource } from "@/assets/salonImages";
+import { getFallbackSalonImage } from "@/assets/salonImages";
+import { AppImage } from "@/components/AppImage";
 import { AnimatedHeartButton, FadeSlideIn, ScalePressable } from "@/components/motion";
 import { brandColors, fontFamilies, shadows } from "@/theme/tokens";
 import type { Salon } from "@/types/models";
@@ -23,7 +24,7 @@ export function SalonCard({ salon, onPress, onToggleFavorite, index = 0 }: Salon
   const { t } = useTranslation();
   const theme = useTheme();
   const ratingVal = toNumber(salon.avg_rating);
-  const imgSource = resolveImageSource(salon.cover_photo_url);
+  const fallbackImg = getFallbackSalonImage(salon.id);
 
   return (
     <FadeSlideIn delay={Math.min(index * 55, 220)} distance={14}>
@@ -44,11 +45,12 @@ export function SalonCard({ salon, onPress, onToggleFavorite, index = 0 }: Salon
           testID={`salon-card-${salon.id}`}
         >
           <View style={styles.mediaBox}>
-            {imgSource ? (
-              <Image source={imgSource} style={styles.cover} resizeMode="cover" />
-            ) : (
-              <View style={[styles.cover, { backgroundColor: theme.colors.surfaceVariant }]} />
-            )}
+            <AppImage
+              uri={salon.cover_photo_url}
+              fallbackSource={fallbackImg}
+              style={styles.cover}
+              resizeMode="cover"
+            />
 
             <LinearGradient
               colors={["transparent", "rgba(15, 15, 18, 0.56)"]}

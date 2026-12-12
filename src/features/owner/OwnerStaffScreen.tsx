@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import {
   ActivityIndicator,
   Button,
@@ -31,7 +30,6 @@ import {
   useOwnerServicesQuery,
   useOwnerStaffQuery,
   useRemoveStaffMutation,
-  useRotateInviteCodeMutation,
   useUpdateStaffMutation,
 } from "./useOwner";
 
@@ -109,20 +107,18 @@ export function OwnerStaffScreen() {
 
   const staffQuery = useOwnerStaffQuery(salonId);
   const servicesQuery = useOwnerServicesQuery(salonId);
-  const rotateCode = useRotateInviteCodeMutation();
   const addStaff = useAddStaffMutation(salonId);
   const updateStaff = useUpdateStaffMutation(salonId);
   const removeStaff = useRemoveStaffMutation(salonId);
   const addShift = useAddStaffShiftMutation(salonId);
   const addTimeOff = useAddStaffTimeOffMutation(salonId);
 
-  const [copiedNotice, setCopiedNotice] = useState(false);
-
   // Add Staff dialog state
   const [addOpen, setAddOpen] = useState(false);
   const [staffEmail, setStaffEmail] = useState("");
   const [staffName, setStaffName] = useState("");
   const [staffPhone, setStaffPhone] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
   const [staffSpec, setStaffSpec] = useState("");
   const [staffServiceIds, setStaffServiceIds] = useState<number[]>([]);
   const [addError, setAddError] = useState<string | null>(null);
@@ -143,17 +139,12 @@ export function OwnerStaffScreen() {
   const [timeOffReason, setTimeOffReason] = useState("");
   const [timeOffError, setTimeOffError] = useState<string | null>(null);
 
-  const handleCopyCode = async () => {
-    if (!activeSalon?.invite_code) return;
-    await Clipboard.setStringAsync(activeSalon.invite_code);
-    setCopiedNotice(true);
-  };
-
   const handleAddStaff = async () => {
     const parsed = addStaffSchema.safeParse({
       email: staffEmail,
       full_name: staffName.trim() || undefined,
       phone: staffPhone.trim() || undefined,
+      password: staffPassword.trim() || undefined,
       specialization: staffSpec.trim() || undefined,
       service_ids: staffServiceIds,
     });
@@ -168,6 +159,7 @@ export function OwnerStaffScreen() {
       setStaffEmail("");
       setStaffName("");
       setStaffPhone("");
+      setStaffPassword("");
       setStaffSpec("");
       setStaffServiceIds([]);
     } catch (err) {
@@ -229,19 +221,17 @@ export function OwnerStaffScreen() {
     ? normalizeApiError(staffQuery.error).message
     : servicesQuery.error
       ? normalizeApiError(servicesQuery.error).message
-      : rotateCode.error
-        ? normalizeApiError(rotateCode.error).message
-        : addStaff.error
-          ? normalizeApiError(addStaff.error).message
-          : updateStaff.error
-            ? normalizeApiError(updateStaff.error).message
-            : removeStaff.error
-              ? normalizeApiError(removeStaff.error).message
-              : addShift.error
-                ? normalizeApiError(addShift.error).message
-                : addTimeOff.error
-                  ? normalizeApiError(addTimeOff.error).message
-                  : null;
+      : addStaff.error
+        ? normalizeApiError(addStaff.error).message
+        : updateStaff.error
+          ? normalizeApiError(updateStaff.error).message
+          : removeStaff.error
+            ? normalizeApiError(removeStaff.error).message
+            : addShift.error
+              ? normalizeApiError(addShift.error).message
+              : addTimeOff.error
+                ? normalizeApiError(addTimeOff.error).message
+                : null;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -270,63 +260,6 @@ export function OwnerStaffScreen() {
           <Text variant="bodySmall" style={{ color: theme.colors.onErrorContainer }}>
             {t("owner.suspendedLockBanner")}
           </Text>
-        </Surface>
-      ) : null}
-
-      {activeSalon ? (
-        <Surface
-          style={[
-            styles.inviteCard,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.outlineVariant,
-              borderWidth: 1,
-            },
-          ]}
-          elevation={0}
-        >
-          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, letterSpacing: 0.6 }}>
-            {t("owner.inviteCodeCard").toUpperCase()}
-          </Text>
-          <Text
-            variant="titleLarge"
-            style={[styles.codeText, { color: theme.colors.onSurface }]}
-            testID="owner-invite-code-text"
-          >
-            {activeSalon.invite_code ?? "—"}
-          </Text>
-          <View style={styles.actions}>
-            <Button
-              compact
-              mode="outlined"
-              icon="content-copy"
-              onPress={() => void handleCopyCode()}
-              style={{ borderColor: theme.colors.outlineVariant }}
-              testID="copy-invite-code-btn"
-            >
-              {t("owner.copyCode")}
-            </Button>
-            <Button
-              compact
-              mode="outlined"
-              icon="refresh"
-              disabled={isSuspended || rotateCode.isPending}
-              loading={rotateCode.isPending}
-              onPress={() => {
-                setCopiedNotice(false);
-                void rotateCode.mutateAsync(activeSalon.id).catch(() => {});
-              }}
-              style={{ borderColor: theme.colors.outlineVariant }}
-              testID="regenerate-invite-code-btn"
-            >
-              {t("owner.regenerateCode")}
-            </Button>
-          </View>
-          {copiedNotice ? (
-            <HelperText type="info" visible>
-              {t("owner.codeCopied")}
-            </HelperText>
-          ) : null}
         </Surface>
       ) : null}
 
@@ -419,6 +352,9 @@ export function OwnerStaffScreen() {
         <Dialog visible={addOpen} onDismiss={() => setAddOpen(false)}>
           <Dialog.Title>{t("owner.addStaff")}</Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
+            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t("owner.addStaffHint")}
+            </Text>
             <TextInput
               label={t("auth.email")}
               value={staffEmail}
@@ -440,6 +376,14 @@ export function OwnerStaffScreen() {
               onChangeText={setStaffPhone}
               mode="outlined"
               testID="add-staff-phone-input"
+            />
+            <TextInput
+              label={t("owner.staffPassword")}
+              value={staffPassword}
+              onChangeText={setStaffPassword}
+              secureTextEntry
+              mode="outlined"
+              testID="add-staff-password-input"
             />
             <TextInput
               label={t("staff.specializationLabel")}
@@ -624,14 +568,10 @@ const styles = StyleSheet.create({
   },
   bold: { fontWeight: "700" },
   banner: { padding: 10, borderRadius: 10, marginBottom: 10 },
-  inviteCard: { padding: 14, borderRadius: 14, gap: 8, marginBottom: 10 },
-  codeText: { fontWeight: "800", letterSpacing: 1 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 10 },
-  card: { borderRadius: 14, marginBottom: 8 },
   staffRowCard: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8, marginBottom: 8 },
-  cardBody: { gap: 8 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   flex: { flex: 1 },
   dialogContent: { gap: 10 },

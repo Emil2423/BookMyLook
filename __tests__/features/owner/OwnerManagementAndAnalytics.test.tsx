@@ -1,6 +1,5 @@
 import React from "react";
 import { fireEvent, waitFor } from "@testing-library/react-native";
-import * as Clipboard from "expo-clipboard";
 import { OwnerServicesScreen } from "@/features/owner/OwnerServicesScreen";
 import { OwnerStaffScreen } from "@/features/owner/OwnerStaffScreen";
 import { OwnerAnalyticsScreen } from "@/features/owner/OwnerAnalyticsScreen";
@@ -94,33 +93,29 @@ describe("OwnerManagementAndAnalytics", () => {
     ).toBe(true);
   });
 
-  it("displays/copies/regenerates Invite Code and manages staff roster, qualifications, shifts, and time-off", async () => {
-    const rotateSpy = jest.spyOn(ownerApi, "rotateInviteCode");
+  it("provisions new staff with password validation and manages qualifications, shifts, and time-off", async () => {
     const addStaffSpy = jest.spyOn(ownerApi, "addStaff");
     const updateStaffSpy = jest.spyOn(ownerApi, "updateStaff");
     const addShiftSpy = jest.spyOn(ownerApi, "addStaffShift");
     const addTimeOffSpy = jest.spyOn(ownerApi, "addStaffTimeOff");
     const removeStaffSpy = jest.spyOn(ownerApi, "removeStaff");
 
-    const { getByTestId, findByText } = await renderWithProviders(<OwnerStaffScreen />);
+    const { getByTestId, findByTestId, findByText } = await renderWithProviders(<OwnerStaffScreen />);
 
-    // Displays invite code and copies to clipboard
-    expect(await findByText(/BML-NIZAMI-101/)).toBeTruthy();
-    await fireEvent.press(getByTestId("copy-invite-code-btn"));
-    await waitFor(() => {
-      expect(Clipboard.setStringAsync).toHaveBeenCalledWith("BML-NIZAMI-101");
-    });
+    // Wait for salons & staff roster to finish loading before opening modal
+    expect(await findByTestId("owner-staff-1")).toBeTruthy();
 
-    // Regenerates invite code
-    await fireEvent.press(getByTestId("regenerate-invite-code-btn"));
-    await waitFor(() => {
-      expect(rotateSpy).toHaveBeenCalledWith(1);
-    });
-
-    // Add staff member
+    // Add staff member validates password when creating a new user
     await fireEvent.press(getByTestId("owner-add-staff-btn"));
     await fireEvent.changeText(getByTestId("add-staff-email-input"), "kamran.barber@bookmylook.az");
     await fireEvent.changeText(getByTestId("add-staff-name-input"), "Kamran Mammadli");
+    await fireEvent.changeText(getByTestId("add-staff-phone-input"), "+994501119988");
+    await fireEvent.press(getByTestId("confirm-add-staff-btn"));
+
+    expect(await findByText(/Password of at least 8 characters is required/i)).toBeTruthy();
+    expect(addStaffSpy).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(getByTestId("add-staff-password-input"), "Password123!");
     await fireEvent.press(getByTestId("confirm-add-staff-btn"));
 
     await waitFor(() => {
@@ -129,6 +124,8 @@ describe("OwnerManagementAndAnalytics", () => {
         expect.objectContaining({
           email: "kamran.barber@bookmylook.az",
           full_name: "Kamran Mammadli",
+          phone: "+994501119988",
+          password: "Password123!",
         }),
       );
     });
@@ -170,12 +167,12 @@ describe("OwnerManagementAndAnalytics", () => {
     });
   });
 
-  it("renders OwnerAnalyticsScreen with DRF decimal coercion, daily/monthly toggle, BarCharts, and top staff leaderboard", async () => {
+  it("renders OwnerAnalyticsScreen with BookMyLookApi KPIs, daily/monthly toggle, BarCharts, and top staff leaderboard", async () => {
     jest.spyOn(ownerApi, "getAnalytics").mockResolvedValueOnce({
       period: "daily",
       total_revenue: "120.50",
-      paid_revenue: "80.25",
-      unpaid_revenue: "40.25",
+      paid_revenue: "120.50",
+      unpaid_revenue: 0,
       total_appointments: 4,
       status_breakdown: {
         PENDING: 1,
@@ -186,17 +183,17 @@ describe("OwnerManagementAndAnalytics", () => {
         NO_SHOW: 0,
       },
       revenue_series: [
-        { label: "Mon", revenue: "50.00", appointments: 2 },
-        { label: "Tue", revenue: "70.50", appointments: 2 },
+        { label: "2026-12-10", revenue: "50.00", appointments: 2 },
+        { label: "2026-12-11", revenue: "70.50", appointments: 2 },
       ],
       peak_hours: [{ hour: "14:00", count: 3 }],
       top_staff: [
         {
           staff_id: 1,
           full_name: "Rashad Aliyev",
+          appointment_count: 3,
           completed_count: 1,
           revenue: "25.00",
-          avg_rating: "4.95",
         },
       ],
     });
@@ -207,7 +204,6 @@ describe("OwnerManagementAndAnalytics", () => {
     );
 
     expect(await findByText(/120\.50 ₼/)).toBeTruthy();
-    expect(await findByText(/80\.25 ₼/)).toBeTruthy();
     expect(await findByText(/Rashad Aliyev/)).toBeTruthy();
 
     const charts = await findAllByTestId("mock-bar-chart");

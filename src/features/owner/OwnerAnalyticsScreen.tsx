@@ -84,16 +84,16 @@ export function OwnerAnalyticsScreen() {
             />
             <MetricTile
               icon="check-circle-outline"
-              label={t("owner.paidRevenue")}
-              value={formatPrice(data.paid_revenue)}
+              label={t("owner.completedCount")}
+              value={data.status_breakdown.COMPLETED}
               tone="success"
             />
           </View>
           <View style={styles.kpiRow}>
             <MetricTile
               icon="clock-outline"
-              label={t("owner.unpaidRevenue")}
-              value={formatPrice(data.unpaid_revenue)}
+              label={t("owner.pendingCount")}
+              value={data.status_breakdown.PENDING}
               tone="warning"
             />
             <MetricTile
@@ -112,18 +112,24 @@ export function OwnerAnalyticsScreen() {
             elevation={0}
           >
             <SectionHeader title={t("owner.totalRevenue")} />
-            <BarChart
-              data={revenueBars}
-              barWidth={30}
-              barBorderRadius={6}
-              noOfSections={4}
-              isAnimated={false}
-              rulesColor={theme.colors.outlineVariant}
-              yAxisColor={theme.colors.outlineVariant}
-              xAxisColor={theme.colors.outlineVariant}
-              yAxisTextStyle={{ color: theme.colors.onSurfaceVariant }}
-              xAxisLabelTextStyle={{ color: theme.colors.onSurfaceVariant }}
-            />
+            {revenueBars.length > 0 ? (
+              <BarChart
+                data={revenueBars}
+                barWidth={30}
+                barBorderRadius={6}
+                noOfSections={4}
+                isAnimated={false}
+                rulesColor={theme.colors.outlineVariant}
+                yAxisColor={theme.colors.outlineVariant}
+                xAxisColor={theme.colors.outlineVariant}
+                yAxisTextStyle={{ color: theme.colors.onSurfaceVariant }}
+                xAxisLabelTextStyle={{ color: theme.colors.onSurfaceVariant }}
+              />
+            ) : (
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t("owner.noChartData")}
+              </Text>
+            )}
           </Surface>
 
           <Surface
@@ -134,18 +140,24 @@ export function OwnerAnalyticsScreen() {
             elevation={0}
           >
             <SectionHeader title={t("owner.peakHours")} />
-            <BarChart
-              data={peakHourBars}
-              barWidth={26}
-              barBorderRadius={6}
-              noOfSections={4}
-              isAnimated={false}
-              rulesColor={theme.colors.outlineVariant}
-              yAxisColor={theme.colors.outlineVariant}
-              xAxisColor={theme.colors.outlineVariant}
-              yAxisTextStyle={{ color: theme.colors.onSurfaceVariant }}
-              xAxisLabelTextStyle={{ color: theme.colors.onSurfaceVariant }}
-            />
+            {peakHourBars.length > 0 ? (
+              <BarChart
+                data={peakHourBars}
+                barWidth={26}
+                barBorderRadius={6}
+                noOfSections={4}
+                isAnimated={false}
+                rulesColor={theme.colors.outlineVariant}
+                yAxisColor={theme.colors.outlineVariant}
+                xAxisColor={theme.colors.outlineVariant}
+                yAxisTextStyle={{ color: theme.colors.onSurfaceVariant }}
+                xAxisLabelTextStyle={{ color: theme.colors.onSurfaceVariant }}
+              />
+            ) : (
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t("owner.noChartData")}
+              </Text>
+            )}
           </Surface>
 
           <Surface
@@ -179,8 +191,8 @@ export function OwnerAnalyticsScreen() {
                     {row.full_name}
                   </Text>
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {row.completed_count} {t("enums.appointmentStatus.COMPLETED")} · ★{" "}
-                    {toNumber(row.avg_rating).toFixed(1)}
+                    {row.completed_count} {t("enums.appointmentStatus.COMPLETED")}
+                    {row.avg_rating !== undefined ? ` · ★ ${toNumber(row.avg_rating).toFixed(1)}` : ""}
                   </Text>
                 </View>
                 <Text variant="titleSmall" style={[styles.semi, { color: theme.colors.onSurface }]}>

@@ -14,11 +14,10 @@ import { registerSchema, type RegisterFormValues } from "./schemas";
 import { useRegisterMutation } from "./useAuthMutations";
 
 const SELECTABLE_ROLES: {
-  role: "CUSTOMER" | "STAFF" | "OWNER";
-  icon: "account-outline" | "scissors-cutting" | "storefront-outline";
+  role: "CUSTOMER" | "OWNER";
+  icon: "account-outline" | "storefront-outline";
 }[] = [
   { role: "CUSTOMER", icon: "account-outline" },
-  { role: "STAFF", icon: "scissors-cutting" },
   { role: "OWNER", icon: "storefront-outline" },
 ];
 
@@ -226,6 +225,10 @@ export function RegisterScreen() {
                   </View>
                 )}
               />
+
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
+                {t("auth.staffProvisionedHint")}
+              </Text>
 
               <HelperText type="error" visible={Boolean(apiErr)}>
                 {apiErr}
