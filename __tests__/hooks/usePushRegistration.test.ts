@@ -1,10 +1,13 @@
+import React from "react";
 import * as Notifications from "expo-notifications";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react-native";
 import { authApi } from "@/api/auth";
 import { resetMockDb, getMockDb } from "@/api/mock/db";
 import { usePushRegistration, scheduleLocalReminder } from "@/hooks/usePushRegistration";
 import { useLogout } from "@/features/auth/useAuthMutations";
 import { useAuthStore } from "@/store/authStore";
+import { createTestQueryClient } from "../test-utils";
 
 describe("usePushRegistration & useLogout", () => {
   beforeEach(async () => {
@@ -58,7 +61,11 @@ describe("usePushRegistration & useLogout", () => {
 
     jest.spyOn(authApi, "deleteDeviceToken").mockRejectedValueOnce(new Error("Network down"));
 
-    const { result } = await renderHook(() => useLogout());
+    const client = createTestQueryClient();
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+
+    const { result } = await renderHook(() => useLogout(), { wrapper });
     await result.current.logout("ExponentPushToken[mock-token-123]");
 
     expect(authApi.deleteDeviceToken).toHaveBeenCalled();

@@ -65,4 +65,30 @@ describe("useAuthStore", () => {
     expect(state.user?.email).toBe("customer@bookmylook.az");
     expect(state.role).toBe("CUSTOMER");
   });
+
+  it("updates rotated tokens, refreshes user profile, and handles offline/empty hydration", async () => {
+    const loginRes = await authApi.login({
+      email: "customer@bookmylook.az",
+      password: "Password123!",
+    });
+    await useAuthStore.getState().setSession(loginRes);
+    await useAuthStore.getState().updateTokens("mock-access-1-updated", "mock-refresh-1-updated");
+    expect(useAuthStore.getState().accessToken).toBe("mock-access-1-updated");
+    expect(useAuthStore.getState().refreshToken).toBe("mock-refresh-1-updated");
+
+    const refreshed = await useAuthStore.getState().refreshUser();
+    expect(refreshed?.email).toBe("customer@bookmylook.az");
+
+    jest.spyOn(authApi, "me").mockRejectedValueOnce(new Error("Network offline"));
+    useAuthStore.setState({ user: null, isAuthenticated: false, isHydrated: false });
+    await useAuthStore.getState().hydrate();
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().user?.email).toBe("customer@bookmylook.az");
+
+    await useAuthStore.getState().clearSession();
+    useAuthStore.setState({ isHydrated: false });
+    await useAuthStore.getState().hydrate();
+    expect(useAuthStore.getState().isHydrated).toBe(true);
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
 });
