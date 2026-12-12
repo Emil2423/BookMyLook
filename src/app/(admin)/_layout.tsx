@@ -2,10 +2,12 @@ import React from "react";
 import { Tabs } from "expo-router";
 import { useTheme } from "react-native-paper";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { HeaderBackButton } from "@/components/HeaderBackButton";
 import { RoleGuard } from "@/components/RoleGuard";
+import { AnimatedTabIcon } from "@/components/motion";
+import { shadows } from "@/theme/tokens";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 
 export default function AdminLayout() {
   const { t } = useTranslation();
@@ -19,6 +21,11 @@ export default function AdminLayout() {
         edges={["top"]}
       >
         <Tabs
+          screenListeners={{
+            tabPress: () => {
+              void triggerSelectionHaptic();
+            },
+          }}
           screenOptions={{
             headerShown: false,
             tabBarActiveTintColor: theme.colors.primary,
@@ -28,24 +35,29 @@ export default function AdminLayout() {
               fontFamily: "PlusJakartaSans_600SemiBold",
               lineHeight: 14,
             },
-            tabBarStyle: {
-              backgroundColor: theme.colors.surface,
-              borderTopColor: theme.colors.outlineVariant,
-              borderTopWidth: 1,
-              height: 64 + insets.bottom,
-              paddingTop: 4,
-              paddingBottom: Math.max(insets.bottom, 6),
-            },
+            tabBarStyle: [
+              shadows.sheet,
+              {
+                backgroundColor: theme.colors.surface,
+                borderTopColor: theme.colors.outlineVariant,
+                borderTopWidth: 1,
+                height: 66 + insets.bottom,
+                paddingTop: 6,
+                paddingBottom: Math.max(insets.bottom, 6),
+              },
+            ],
           }}
         >
           <Tabs.Screen
             name="approvals"
             options={{
               title: t("tabs.admin.approvals"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="shield-check-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="shield-check"
+                  inactiveName="shield-check-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),
@@ -55,10 +67,12 @@ export default function AdminLayout() {
             name="moderation"
             options={{
               title: t("tabs.admin.moderation"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="account-lock-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="account-lock"
+                  inactiveName="account-lock-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),
@@ -68,10 +82,12 @@ export default function AdminLayout() {
             name="categories"
             options={{
               title: t("tabs.admin.categories"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="shape-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="shape"
+                  inactiveName="shape-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),
@@ -81,10 +97,12 @@ export default function AdminLayout() {
             name="audit-logs"
             options={{
               title: t("tabs.admin.auditLogs"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="history"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="history"
+                  inactiveName="history"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),

@@ -2,10 +2,12 @@ import React from "react";
 import { Tabs } from "expo-router";
 import { useTheme } from "react-native-paper";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { HeaderBackButton } from "@/components/HeaderBackButton";
 import { RoleGuard } from "@/components/RoleGuard";
+import { AnimatedTabIcon } from "@/components/motion";
+import { shadows } from "@/theme/tokens";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 
 export default function StaffLayout() {
   const { t } = useTranslation();
@@ -19,6 +21,11 @@ export default function StaffLayout() {
         edges={["top"]}
       >
         <Tabs
+          screenListeners={{
+            tabPress: () => {
+              void triggerSelectionHaptic();
+            },
+          }}
           screenOptions={{
             headerShown: false,
             tabBarActiveTintColor: theme.colors.primary,
@@ -28,24 +35,29 @@ export default function StaffLayout() {
               fontFamily: "PlusJakartaSans_600SemiBold",
               lineHeight: 14,
             },
-            tabBarStyle: {
-              backgroundColor: theme.colors.surface,
-              borderTopColor: theme.colors.outlineVariant,
-              borderTopWidth: 1,
-              height: 64 + insets.bottom,
-              paddingTop: 4,
-              paddingBottom: Math.max(insets.bottom, 6),
-            },
+            tabBarStyle: [
+              shadows.sheet,
+              {
+                backgroundColor: theme.colors.surface,
+                borderTopColor: theme.colors.outlineVariant,
+                borderTopWidth: 1,
+                height: 66 + insets.bottom,
+                paddingTop: 6,
+                paddingBottom: Math.max(insets.bottom, 6),
+              },
+            ],
           }}
         >
           <Tabs.Screen
             name="schedule"
             options={{
               title: t("tabs.staff.schedule"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="calendar-clock"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="calendar-clock"
+                  inactiveName="calendar-clock-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),
@@ -55,10 +67,12 @@ export default function StaffLayout() {
             name="availability"
             options={{
               title: t("tabs.staff.availability"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="clock-edit-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="clock-edit"
+                  inactiveName="clock-edit-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),
@@ -68,10 +82,12 @@ export default function StaffLayout() {
             name="portfolio"
             options={{
               title: t("tabs.staff.portfolio"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="image-multiple-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="image-multiple"
+                  inactiveName="image-multiple-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),
@@ -81,10 +97,12 @@ export default function StaffLayout() {
             name="profile"
             options={{
               title: t("tabs.staff.profile"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="account-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="account"
+                  inactiveName="account-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),

@@ -145,6 +145,10 @@
     "minPrice": "Min Price (₼)",
     "maxPrice": "Max Price (₼)",
     "fromPrice": "From {{price}}",
+    "venuesCount": "{{count}} studios",
+    "topRated": "Top Rated",
+    "bookCta": "Book",
+    "activeFilters": "{{count}} active",
     "emptyTitle": "No matching salons",
     "emptySubtitle": "Try clearing a filter or broadening your search.",
     "mapFallbackHint": "Interactive map view is shown below with salon coordinates."
@@ -156,6 +160,7 @@
     "reviews": "Reviews",
     "noReviews": "No reviews yet.",
     "portfolio": "Stylist Portfolio",
+    "viewWork": "Portfolio",
     "selectedSummary": "{{count}} selected · {{duration}} · {{price}}",
     "bookNow": "Continue to Booking",
     "selectAtLeastOne": "Select at least one service to book."
@@ -186,7 +191,9 @@
     "confirmedBanner": "Confirmed — Show this code at the salon counter.",
     "itemizedServices": "Itemized Services",
     "dateTimeLabel": "Date & Time",
-    "viewVoucher": "View Voucher"
+    "viewVoucher": "View Voucher",
+    "copyCode": "Copy",
+    "copied": "Copied"
   },
   "bookings": {
     "title": "My Bookings",
