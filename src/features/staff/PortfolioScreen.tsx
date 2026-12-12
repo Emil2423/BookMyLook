@@ -43,12 +43,16 @@ export function PortfolioScreen() {
 
   const handleUpload = async () => {
     if (assets.length === 0) return;
-    await uploadMutation.mutateAsync({
-      image: assets[0],
-      caption: caption.trim() || undefined,
-    });
-    setAssets([]);
-    setCaption("");
+    try {
+      await uploadMutation.mutateAsync({
+        image: assets[0],
+        caption: caption.trim() || undefined,
+      });
+      setAssets([]);
+      setCaption("");
+    } catch {
+      // Error surfaced via uploadMutation.error
+    }
   };
 
   const apiErr = portfolioQuery.error

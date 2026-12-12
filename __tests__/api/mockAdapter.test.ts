@@ -4,7 +4,7 @@ import { appointmentsApi } from "@/api/appointments";
 import { staffApi } from "@/api/staff";
 import { ownerApi } from "@/api/owner";
 import { adminApi } from "@/api/admin";
-import { resetMockDb } from "@/api/mock/db";
+import { getMockDb, resetMockDb } from "@/api/mock/db";
 import { setMockSessionToken } from "@/api/mock/adapter";
 
 describe("Baku mock API adapter", () => {
@@ -155,5 +155,77 @@ describe("Baku mock API adapter", () => {
 
     const logs = await adminApi.getAuditLogs();
     expect(logs.some((l) => l.target_id === pendingSalons[0].id)).toBe(true);
+  });
+
+  it("excludes past slots today, rejects missing staff_id when !anyStaff, reassigns any-staff reschedules, and enforces 403 across suspended owner mutations", async () => {
+    const db = getMockDb();
+
+    const custAuth = await authApi.login({
+      email: "customer@bookmylook.az",
+      password: "Password123!",
+    });
+    setMockSessionToken(custAuth.access);
+
+    // Past slots today must not be emitted
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todaySlots = await salonsApi.getSlots(1, { date: todayStr, service_ids: [1], staff_id: 1 });
+    for (const slot of todaySlots) {
+      expect(new Date(slot.start_datetime).getTime()).toBeGreaterThan(Date.now() - 1000);
+    }
+
+    // Missing staff_id when any_staff_requested=false -> 400
+    const futureDay = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const futureSlots = await salonsApi.getSlots(1, { date: futureDay, service_ids: [1] });
+    const targetSlot = futureSlots.find((s) => s.available)!;
+
+    await expect(
+      appointmentsApi.create({
+        salon_id: 1,
+        service_ids: [1],
+        staff_id: null,
+        any_staff_requested: false,
+        start_datetime: targetSlot.start_datetime,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    // Reschedule an any_staff_requested booking when staff #1 is already booked at target time -> assigns staff #2
+    const anyAppt = await appointmentsApi.create({
+      salon_id: 1,
+      service_ids: [1],
+      staff_id: null,
+      any_staff_requested: true,
+      start_datetime: targetSlot.start_datetime,
+    });
+    const nextSlot = futureSlots.find(
+      (s) => s.available && s.start_datetime !== targetSlot.start_datetime,
+    )!;
+    // Occupy staff #1 on nextSlot
+    db.appointments.push({
+      ...anyAppt,
+      id: 9999,
+      staff_id: 1,
+      start_datetime: nextSlot.start_datetime,
+      end_datetime: nextSlot.end_datetime,
+    });
+    const rescheduled = await appointmentsApi.reschedule(anyAppt.id, {
+      start_datetime: nextSlot.start_datetime,
+      staff_id: null,
+      any_staff_requested: true,
+    });
+    expect(rescheduled.staff_id).toBe(2);
+
+    // Suspended salon rejects owner mutations across endpoints
+    const ownerAuth = await authApi.login({
+      email: "owner@bookmylook.az",
+      password: "Password123!",
+    });
+    setMockSessionToken(ownerAuth.access);
+    db.salons[0].status = "SUSPENDED";
+
+    await expect(ownerApi.rotateInviteCode(1)).rejects.toMatchObject({ status: 403 });
+    await expect(ownerApi.updateService(1, 1, { price: 30 })).rejects.toMatchObject({ status: 403 });
+    await expect(ownerApi.updateAppointmentStatus(1, 1, { status: "CANCELLED" })).rejects.toMatchObject({
+      status: 403,
+    });
   });
 });

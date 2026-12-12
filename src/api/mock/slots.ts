@@ -61,12 +61,16 @@ export function generateSalonSlots(
   const openMin = parseMinutes(hours.open_time);
   const closeMin = parseMinutes(hours.close_time);
   const slots: TimeSlot[] = [];
+  const nowMs = Date.now();
 
   for (let startMin = openMin; startMin + durationMinutes <= closeMin; startMin += 30) {
     const endMin = startMin + durationMinutes;
     const slotStart = new Date(year, month - 1, day, Math.floor(startMin / 60), startMin % 60, 0, 0);
     const slotEnd = new Date(slotStart.getTime() + durationMinutes * 60 * 1000);
     const slotStartMs = slotStart.getTime();
+    if (slotStartMs <= nowMs) {
+      continue;
+    }
     const slotEndMs = slotEnd.getTime();
 
     const availableStaffIds: number[] = [];

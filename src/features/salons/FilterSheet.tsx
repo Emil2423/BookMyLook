@@ -44,7 +44,13 @@ function FilterDialogContent({
     <Dialog visible onDismiss={onDismiss}>
       <Dialog.Title>{t("explore.filtersTitle")}</Dialog.Title>
       <Dialog.Content style={styles.content}>
-        <TextInput label={t("explore.city")} value={city} onChangeText={setCity} mode="outlined" />
+        <TextInput
+          label={t("explore.city")}
+          value={city}
+          onChangeText={setCity}
+          mode="outlined"
+          testID="filter-city-input"
+        />
         <View style={styles.row}>
           <TextInput
             label={t("explore.minPrice")}
@@ -53,6 +59,7 @@ function FilterDialogContent({
             keyboardType="numeric"
             mode="outlined"
             style={styles.half}
+            testID="filter-min-price-input"
           />
           <TextInput
             label={t("explore.maxPrice")}
@@ -61,6 +68,7 @@ function FilterDialogContent({
             keyboardType="numeric"
             mode="outlined"
             style={styles.half}
+            testID="filter-max-price-input"
           />
         </View>
         <View style={styles.row}>
@@ -71,6 +79,7 @@ function FilterDialogContent({
             keyboardType="numeric"
             mode="outlined"
             style={styles.half}
+            testID="filter-min-rating-input"
           />
           <TextInput
             label={t("explore.radiusKm")}
@@ -79,6 +88,7 @@ function FilterDialogContent({
             keyboardType="numeric"
             mode="outlined"
             style={styles.half}
+            testID="filter-radius-input"
           />
         </View>
       </Dialog.Content>

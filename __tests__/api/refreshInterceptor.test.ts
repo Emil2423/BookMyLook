@@ -31,6 +31,7 @@ describe("single-flight 401 refresh interceptor", () => {
     const testAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
       const url = config.url ?? "";
       if (url.includes("/auth/refresh/")) {
+        expect(config.headers?.Authorization).toBeUndefined();
         refreshCalls += 1;
         return {
           status: 200,

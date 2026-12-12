@@ -103,7 +103,15 @@ function ReviewDialogBody({
           mode="contained"
           loading={mutation.isPending}
           disabled={mutation.isPending}
-          onPress={() => void handleSubmit((v) => mutation.mutateAsync(v))()}
+          onPress={() =>
+            void handleSubmit(async (v) => {
+              try {
+                await mutation.mutateAsync(v);
+              } catch {
+                // Normalized error displayed inside dialog via mutation.error
+              }
+            })()
+          }
           testID="submit-review-btn"
         >
           {t("common.submit")}

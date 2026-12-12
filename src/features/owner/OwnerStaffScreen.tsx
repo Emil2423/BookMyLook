@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { shiftSchema, timeOffSchema } from "@/features/staff/schemas";
 import type { TimeOffType } from "@/types/enums";
 import type { Service, StaffProfile } from "@/types/models";
 import { addStaffSchema } from "./schemas";
@@ -49,12 +50,14 @@ function QualDialogBody({
   staff,
   services,
   saving,
+  dialogError,
   onDismiss,
   onSave,
 }: {
   staff: StaffProfile;
   services: Service[];
   saving: boolean;
+  dialogError: string | null;
   onDismiss: () => void;
   onSave: (serviceIds: number[]) => Promise<void>;
 }) {
@@ -68,17 +71,20 @@ function QualDialogBody({
   return (
     <>
       <Dialog.Title>{t("owner.assignServices")}</Dialog.Title>
-      <Dialog.Content style={styles.chipRow}>
-        {services.map((svc) => (
-          <Chip
-            key={svc.id}
-            selected={selectedIds.includes(svc.id)}
-            onPress={() => toggleId(svc.id)}
-            testID={`staff-qual-svc-${svc.id}`}
-          >
-            {svc.name}
-          </Chip>
-        ))}
+      <Dialog.Content style={styles.dialogContent}>
+        <ErrorBanner message={dialogError} />
+        <View style={styles.chipRow}>
+          {services.map((svc) => (
+            <Chip
+              key={svc.id}
+              selected={selectedIds.includes(svc.id)}
+              onPress={() => toggleId(svc.id)}
+              testID={`staff-qual-svc-${svc.id}`}
+            >
+              {svc.name}
+            </Chip>
+          ))}
+        </View>
       </Dialog.Content>
       <Dialog.Actions>
         <Button onPress={onDismiss}>{t("common.cancel")}</Button>
@@ -127,11 +133,15 @@ export function OwnerStaffScreen() {
   const [shiftDay, setShiftDay] = useState(0);
   const [shiftStart, setShiftStart] = useState("09:00");
   const [shiftEnd, setShiftEnd] = useState("18:00");
+  const [shiftError, setShiftError] = useState<string | null>(null);
 
   const [timeOffTarget, setTimeOffTarget] = useState<StaffProfile | null>(null);
   const [defaultRange] = useState(defaultStaffTimeOffRange);
+  const [timeOffStart, setTimeOffStart] = useState(defaultRange.start);
+  const [timeOffEnd, setTimeOffEnd] = useState(defaultRange.end);
   const [timeOffType, setTimeOffType] = useState<TimeOffType>("BREAK");
   const [timeOffReason, setTimeOffReason] = useState("");
+  const [timeOffError, setTimeOffError] = useState<string | null>(null);
 
   const handleCopyCode = async () => {
     if (!activeSalon?.invite_code) return;
@@ -152,22 +162,86 @@ export function OwnerStaffScreen() {
       return;
     }
     setAddError(null);
-    await addStaff.mutateAsync(parsed.data);
-    setAddOpen(false);
-    setStaffEmail("");
-    setStaffName("");
-    setStaffPhone("");
-    setStaffSpec("");
-    setStaffServiceIds([]);
+    try {
+      await addStaff.mutateAsync(parsed.data);
+      setAddOpen(false);
+      setStaffEmail("");
+      setStaffName("");
+      setStaffPhone("");
+      setStaffSpec("");
+      setStaffServiceIds([]);
+    } catch (err) {
+      setAddError(normalizeApiError(err).message);
+    }
+  };
+
+  const handleSaveShift = async () => {
+    if (!shiftTarget) return;
+    const parsed = shiftSchema.safeParse({
+      day_of_week: shiftDay,
+      start_time: shiftStart.trim(),
+      end_time: shiftEnd.trim(),
+    });
+    if (!parsed.success) {
+      setShiftError(parsed.error.issues[0]?.message ?? t("staff.invalidTimeRange"));
+      return;
+    }
+    setShiftError(null);
+    try {
+      await addShift.mutateAsync({ staffId: shiftTarget.id, payload: parsed.data });
+      setShiftTarget(null);
+    } catch (err) {
+      setShiftError(normalizeApiError(err).message);
+    }
+  };
+
+  const handleSaveTimeOff = async () => {
+    if (!timeOffTarget) return;
+    const parsed = timeOffSchema.safeParse({
+      start_datetime: timeOffStart.trim(),
+      end_datetime: timeOffEnd.trim(),
+      type: timeOffType,
+      reason: timeOffReason.trim() || undefined,
+    });
+    if (!parsed.success) {
+      setTimeOffError(parsed.error.issues[0]?.message ?? t("staff.invalidTimeRange"));
+      return;
+    }
+    setTimeOffError(null);
+    try {
+      await addTimeOff.mutateAsync({
+        staffId: timeOffTarget.id,
+        payload: {
+          start_datetime: parsed.data.start_datetime,
+          end_datetime: parsed.data.end_datetime,
+          type: parsed.data.type,
+          reason: parsed.data.reason ?? null,
+        },
+      });
+      setTimeOffReason("");
+      setTimeOffTarget(null);
+    } catch (err) {
+      setTimeOffError(normalizeApiError(err).message);
+    }
   };
 
   const apiErr = staffQuery.error
     ? normalizeApiError(staffQuery.error).message
-    : rotateCode.error
-      ? normalizeApiError(rotateCode.error).message
-      : addStaff.error
-        ? normalizeApiError(addStaff.error).message
-        : null;
+    : servicesQuery.error
+      ? normalizeApiError(servicesQuery.error).message
+      : rotateCode.error
+        ? normalizeApiError(rotateCode.error).message
+        : addStaff.error
+          ? normalizeApiError(addStaff.error).message
+          : updateStaff.error
+            ? normalizeApiError(updateStaff.error).message
+            : removeStaff.error
+              ? normalizeApiError(removeStaff.error).message
+              : addShift.error
+                ? normalizeApiError(addShift.error).message
+                : addTimeOff.error
+                  ? normalizeApiError(addTimeOff.error).message
+                  : null;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -178,7 +252,10 @@ export function OwnerStaffScreen() {
         <Button
           mode="contained"
           disabled={isSuspended || salonId === null}
-          onPress={() => setAddOpen(true)}
+          onPress={() => {
+            setAddError(null);
+            setAddOpen(true);
+          }}
           testID="owner-add-staff-btn"
         >
           {t("owner.addStaff")}
@@ -220,7 +297,7 @@ export function OwnerStaffScreen() {
               loading={rotateCode.isPending}
               onPress={() => {
                 setCopiedNotice(false);
-                void rotateCode.mutateAsync(activeSalon.id);
+                void rotateCode.mutateAsync(activeSalon.id).catch(() => {});
               }}
               testID="regenerate-invite-code-btn"
             >
@@ -280,7 +357,10 @@ export function OwnerStaffScreen() {
                     compact
                     mode="outlined"
                     disabled={isSuspended}
-                    onPress={() => setShiftTarget(item)}
+                    onPress={() => {
+                      setShiftError(null);
+                      setShiftTarget(item);
+                    }}
                     testID={`add-staff-shift-${item.id}`}
                   >
                     {t("staff.addShift")}
@@ -289,7 +369,10 @@ export function OwnerStaffScreen() {
                     compact
                     mode="outlined"
                     disabled={isSuspended}
-                    onPress={() => setTimeOffTarget(item)}
+                    onPress={() => {
+                      setTimeOffError(null);
+                      setTimeOffTarget(item);
+                    }}
                     testID={`add-staff-timeoff-${item.id}`}
                   >
                     {t("staff.addTimeOff")}
@@ -376,13 +459,18 @@ export function OwnerStaffScreen() {
               staff={qualTarget}
               services={servicesQuery.data ?? []}
               saving={updateStaff.isPending}
+              dialogError={updateStaff.error ? normalizeApiError(updateStaff.error).message : null}
               onDismiss={() => setQualTarget(null)}
               onSave={async (serviceIds) => {
-                await updateStaff.mutateAsync({
-                  staffId: qualTarget.id,
-                  payload: { service_ids: serviceIds },
-                });
-                setQualTarget(null);
+                try {
+                  await updateStaff.mutateAsync({
+                    staffId: qualTarget.id,
+                    payload: { service_ids: serviceIds },
+                  });
+                  setQualTarget(null);
+                } catch {
+                  // Error displayed inside dialog
+                }
               }}
             />
           ) : null}
@@ -417,20 +505,18 @@ export function OwnerStaffScreen() {
               mode="outlined"
               testID="staff-shift-end"
             />
+            {shiftError ? (
+              <HelperText type="error" visible>
+                {shiftError}
+              </HelperText>
+            ) : null}
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setShiftTarget(null)}>{t("common.cancel")}</Button>
             <Button
               mode="contained"
               loading={addShift.isPending}
-              onPress={async () => {
-                if (!shiftTarget) return;
-                await addShift.mutateAsync({
-                  staffId: shiftTarget.id,
-                  payload: { day_of_week: shiftDay, start_time: shiftStart, end_time: shiftEnd },
-                });
-                setShiftTarget(null);
-              }}
+              onPress={() => void handleSaveShift()}
               testID="save-staff-shift-btn"
             >
               {t("common.save")}
@@ -454,32 +540,38 @@ export function OwnerStaffScreen() {
               ))}
             </View>
             <TextInput
+              label={t("staff.startTime")}
+              value={timeOffStart}
+              onChangeText={setTimeOffStart}
+              mode="outlined"
+              testID="staff-timeoff-start"
+            />
+            <TextInput
+              label={t("staff.endTime")}
+              value={timeOffEnd}
+              onChangeText={setTimeOffEnd}
+              mode="outlined"
+              testID="staff-timeoff-end"
+            />
+            <TextInput
               label={t("staff.reason")}
               value={timeOffReason}
               onChangeText={setTimeOffReason}
               mode="outlined"
               testID="staff-timeoff-reason"
             />
+            {timeOffError ? (
+              <HelperText type="error" visible>
+                {timeOffError}
+              </HelperText>
+            ) : null}
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setTimeOffTarget(null)}>{t("common.cancel")}</Button>
             <Button
               mode="contained"
               loading={addTimeOff.isPending}
-              onPress={async () => {
-                if (!timeOffTarget) return;
-                await addTimeOff.mutateAsync({
-                  staffId: timeOffTarget.id,
-                  payload: {
-                    start_datetime: defaultRange.start,
-                    end_datetime: defaultRange.end,
-                    type: timeOffType,
-                    reason: timeOffReason.trim() || null,
-                  },
-                });
-                setTimeOffReason("");
-                setTimeOffTarget(null);
-              }}
+              onPress={() => void handleSaveTimeOff()}
               testID="save-staff-timeoff-btn"
             >
               {t("common.save")}

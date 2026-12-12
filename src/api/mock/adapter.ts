@@ -552,6 +552,10 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       const totalPrice = services.reduce((acc, s) => acc + toNumber(s.price), 0);
       const endIso = new Date(startDate.getTime() + totalDuration * 60 * 1000).toISOString();
 
+      if (!anyStaff && (!body.staff_id || Number(body.staff_id) <= 0)) {
+        makeHttpError(config, 400, "Please select a specialist or choose any available specialist.");
+      }
+
       const requestedStaffId = anyStaff ? undefined : Number(body.staff_id);
       const slots = generateSalonSlots(db, salonId, dateStr, serviceIds, requestedStaffId);
       const matchingSlot = slots.find(
@@ -672,23 +676,51 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const startIso = String(body.start_datetime ?? "");
     const startDate = new Date(startIso);
     const endIso = new Date(startDate.getTime() + appt.total_duration_minutes * 60 * 1000).toISOString();
-    const staffId = body.staff_id ? Number(body.staff_id) : appt.staff_id;
+    const anyStaff =
+      body.any_staff_requested !== undefined
+        ? Boolean(body.any_staff_requested)
+        : appt.any_staff_requested;
 
-    const collision = db.appointments.some(
-      (other) =>
-        other.id !== appt.id &&
-        other.staff_id === staffId &&
-        ["PENDING", "CONFIRMED", "IN_PROGRESS"].includes(other.status) &&
-        startDate.getTime() < new Date(other.end_datetime).getTime() &&
-        new Date(endIso).getTime() > new Date(other.start_datetime).getTime(),
-    );
-    if (collision) {
-      makeHttpError(config, 409, "Requested reschedule slot is no longer available.");
+    let staffId = body.staff_id ? Number(body.staff_id) : appt.staff_id;
+
+    if (anyStaff && !body.staff_id) {
+      const dateStr = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(
+        2,
+        "0",
+      )}-${String(startDate.getDate()).padStart(2, "0")}`;
+      const svcIds = db.appointmentServices
+        .filter((item) => item.appointment_id === appt.id)
+        .map((item) => item.service_id);
+      const dbWithoutSelf = {
+        ...db,
+        appointments: db.appointments.filter((other) => other.id !== appt.id),
+      };
+      const slots = generateSalonSlots(dbWithoutSelf, appt.salon_id, dateStr, svcIds);
+      const matchingSlot = slots.find(
+        (sl) => Math.abs(new Date(sl.start_datetime).getTime() - startDate.getTime()) < 60 * 1000,
+      );
+      if (!matchingSlot || !matchingSlot.available || matchingSlot.available_staff_ids.length === 0) {
+        makeHttpError(config, 409, "Requested reschedule slot is no longer available.");
+      }
+      staffId = matchingSlot.available_staff_ids[0];
+    } else {
+      const collision = db.appointments.some(
+        (other) =>
+          other.id !== appt.id &&
+          other.staff_id === staffId &&
+          ["PENDING", "CONFIRMED", "IN_PROGRESS"].includes(other.status) &&
+          startDate.getTime() < new Date(other.end_datetime).getTime() &&
+          new Date(endIso).getTime() > new Date(other.start_datetime).getTime(),
+      );
+      if (collision) {
+        makeHttpError(config, 409, "Requested reschedule slot is no longer available.");
+      }
     }
 
     appt.start_datetime = startIso;
     appt.end_datetime = endIso;
     appt.staff_id = staffId;
+    appt.any_staff_requested = anyStaff;
     appt.updated_at = new Date().toISOString();
     return makeResponse(config, 200, hydrateAppointment(appt));
   }
@@ -1060,6 +1092,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   if (method === "PUT" && ownerHoursMatch) {
     requireUser(config);
     const salonId = Number(ownerHoursMatch[1]);
+    const targetSalon = db.salons.find((s) => s.id === salonId);
+    if (!targetSalon) makeHttpError(config, 404, "Salon not found.");
+    if (targetSalon.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
     const incoming = (body.operating_hours as SalonOperatingHour[]) ?? [];
     db.operatingHours = db.operatingHours.filter((oh) => oh.salon_id !== salonId);
     const saved = incoming.map((item) => {
@@ -1081,6 +1116,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   if (method === "POST" && ownerPhotosMatch) {
     requireUser(config);
     const salonId = Number(ownerPhotosMatch[1]);
+    const targetSalon = db.salons.find((s) => s.id === salonId);
+    if (targetSalon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
     const id = nextMockId();
     const photo = {
       id,
@@ -1095,6 +1132,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   const ownerPhotoDeleteMatch = path.match(/^\/owner\/salons\/(\d+)\/photos\/(\d+)\/$/);
   if (method === "DELETE" && ownerPhotoDeleteMatch) {
     requireUser(config);
+    const salonId = Number(ownerPhotoDeleteMatch[1]);
+    const targetSalon = db.salons.find((s) => s.id === salonId);
+    if (targetSalon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
     const photoId = Number(ownerPhotoDeleteMatch[2]);
     db.salonPhotos = db.salonPhotos.filter((p) => p.id !== photoId);
     return makeResponse(config, 204, null);
@@ -1106,6 +1146,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const salonId = Number(ownerInviteMatch[1]);
     const salon = db.salons.find((s) => s.id === salonId);
     if (!salon) makeHttpError(config, 404, "Salon not found.");
+    if (salon.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
     const nextCode = `BML-${salonId}-${String(nextMockId()).slice(-3)}`;
     salon.invite_code = nextCode;
     return makeResponse(config, 200, { invite_code: nextCode });
@@ -1144,6 +1185,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   const ownerServiceIdMatch = path.match(/^\/owner\/salons\/(\d+)\/services\/(\d+)\/$/);
   if (ownerServiceIdMatch) {
     requireUser(config);
+    const salonId = Number(ownerServiceIdMatch[1]);
+    const salon = db.salons.find((s) => s.id === salonId);
+    if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
     const serviceId = Number(ownerServiceIdMatch[2]);
     if (method === "PATCH") {
       const svc = db.services.find((s) => s.id === serviceId);
@@ -1174,6 +1218,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       );
     }
     if (method === "POST") {
+      const salon = db.salons.find((s) => s.id === salonId);
+      if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
       const email = String(body.email ?? "").trim().toLowerCase();
       let user = db.users.find((u) => u.email.toLowerCase() === email);
       if (!user) {
@@ -1212,6 +1258,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   const ownerStaffIdMatch = path.match(/^\/owner\/salons\/(\d+)\/staff\/(\d+)\/$/);
   if (ownerStaffIdMatch) {
     requireUser(config);
+    const salonId = Number(ownerStaffIdMatch[1]);
+    const salon = db.salons.find((s) => s.id === salonId);
+    if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
     const staffId = Number(ownerStaffIdMatch[2]);
     if (method === "PATCH") {
       const sp = db.staffProfiles.find((p) => p.id === staffId);
@@ -1228,6 +1277,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   const ownerStaffShiftMatch = path.match(/^\/owner\/salons\/(\d+)\/staff\/(\d+)\/shifts\/$/);
   if (ownerStaffShiftMatch) {
     requireUser(config);
+    const salonId = Number(ownerStaffShiftMatch[1]);
     const staffId = Number(ownerStaffShiftMatch[2]);
     if (method === "GET") {
       return makeResponse(
@@ -1237,6 +1287,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       );
     }
     if (method === "POST") {
+      const salon = db.salons.find((s) => s.id === salonId);
+      if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
       const created = {
         id: nextMockId(),
         staff_id: staffId,
@@ -1261,6 +1313,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       );
     }
     if (method === "POST") {
+      const salonId = Number(ownerStaffTimeOffMatch[1]);
+      const salon = db.salons.find((s) => s.id === salonId);
+      if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
       const created = {
         id: nextMockId(),
         staff_id: staffId,
@@ -1289,6 +1344,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   const ownerApptStatusMatch = path.match(/^\/owner\/salons\/(\d+)\/appointments\/(\d+)\/status\/$/);
   if (method === "PATCH" && ownerApptStatusMatch) {
     requireUser(config);
+    const salonId = Number(ownerApptStatusMatch[1]);
+    const salon = db.salons.find((s) => s.id === salonId);
+    if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
     const apptId = Number(ownerApptStatusMatch[2]);
     const appt = db.appointments.find((a) => a.id === apptId);
     if (!appt) makeHttpError(config, 404, "Appointment not found.");
@@ -1312,6 +1370,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   const ownerApptPaymentMatch = path.match(/^\/owner\/salons\/(\d+)\/appointments\/(\d+)\/payment\/$/);
   if (method === "PATCH" && ownerApptPaymentMatch) {
     requireUser(config);
+    const salonId = Number(ownerApptPaymentMatch[1]);
+    const salon = db.salons.find((s) => s.id === salonId);
+    if (salon?.status === "SUSPENDED") makeHttpError(config, 403, "Salon is suspended.");
     const apptId = Number(ownerApptPaymentMatch[2]);
     const appt = db.appointments.find((a) => a.id === apptId);
     if (!appt) makeHttpError(config, 404, "Appointment not found.");

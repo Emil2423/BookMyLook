@@ -69,7 +69,7 @@ describe("BookingsHistoryScreen", () => {
   it("shows Leave Review strictly for unreviewed COMPLETED appointments and submits review with photo", async () => {
     const reviewSpy = jest.spyOn(reviewsApi, "create");
 
-    const { getByTestId, queryByTestId, findByText } = await renderWithProviders(
+    const { getByTestId, getByText, queryByTestId, findByText } = await renderWithProviders(
       <BookingsHistoryScreen />,
     );
 
@@ -84,6 +84,7 @@ describe("BookingsHistoryScreen", () => {
     await fireEvent.press(getByTestId("leave-review-4"));
     await fireEvent.press(getByTestId("star-rate-5"));
     await fireEvent.changeText(getByTestId("review-comment-input"), "Amazing haircut and friendly staff!");
+    await fireEvent.press(getByText(/Choose from Library/i));
     await fireEvent.press(getByTestId("submit-review-btn"));
 
     await waitFor(() => {
@@ -92,6 +93,9 @@ describe("BookingsHistoryScreen", () => {
           appointment_id: 4,
           rating: 5,
           comment: "Amazing haircut and friendly staff!",
+          photos: expect.arrayContaining([
+            expect.objectContaining({ uri: "file:///mock-photo.jpg" }),
+          ]),
         }),
       );
     });

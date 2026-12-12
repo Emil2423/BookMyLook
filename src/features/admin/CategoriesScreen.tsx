@@ -31,11 +31,13 @@ import {
 function CategoryDialogBody({
   initialCategory,
   saving,
+  dialogError,
   onDismiss,
   onSave,
 }: {
   initialCategory: ServiceCategory | null;
   saving: boolean;
+  dialogError: string | null;
   onDismiss: () => void;
   onSave: (values: CategoryFormValues) => Promise<void>;
 }) {
@@ -59,6 +61,7 @@ function CategoryDialogBody({
         {initialCategory ? t("common.edit") : t("admin.addCategory")}
       </Dialog.Title>
       <Dialog.Content style={styles.dialogBody}>
+        <ErrorBanner message={dialogError} />
         <Controller
           control={control}
           name="name"
@@ -141,13 +144,17 @@ export function CategoriesScreen() {
       description: values.description?.trim() || undefined,
       is_active: values.is_active,
     };
-    if (editing) {
-      await updateMutation.mutateAsync({ categoryId: editing.id, payload });
-    } else {
-      await createMutation.mutateAsync(payload);
+    try {
+      if (editing) {
+        await updateMutation.mutateAsync({ categoryId: editing.id, payload });
+      } else {
+        await createMutation.mutateAsync(payload);
+      }
+      setDialogOpen(false);
+      setEditing(null);
+    } catch {
+      // Error surfaced via ErrorBanner
     }
-    setDialogOpen(false);
-    setEditing(null);
   };
 
   const apiErr = categoriesQuery.error
@@ -230,6 +237,13 @@ export function CategoriesScreen() {
             <CategoryDialogBody
               initialCategory={editing}
               saving={createMutation.isPending || updateMutation.isPending}
+              dialogError={
+                createMutation.error
+                  ? normalizeApiError(createMutation.error).message
+                  : updateMutation.error
+                    ? normalizeApiError(updateMutation.error).message
+                    : null
+              }
               onDismiss={() => setDialogOpen(false)}
               onSave={handleSave}
             />

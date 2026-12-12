@@ -91,4 +91,49 @@ describe("useAuthStore", () => {
     expect(useAuthStore.getState().isHydrated).toBe(true);
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
+
+  it("does not resurrect stale cached user when hydrate gets 401 or clearSession cleared tokens", async () => {
+    const fakeUser: User = {
+      id: 1,
+      full_name: "Aysel Mammadova",
+      email: "customer@bookmylook.az",
+      phone: "+994502101122",
+      role: "CUSTOMER",
+      is_active: true,
+      created_at: new Date().toISOString(),
+      last_login: null,
+    };
+    await SecureStore.setItemAsync("bookmylook_access_token", "expired-access");
+    await SecureStore.setItemAsync("bookmylook_refresh_token", "expired-refresh");
+    await SecureStore.setItemAsync("bookmylook_user_cache", JSON.stringify(fakeUser));
+
+    jest.spyOn(authApi, "me").mockImplementationOnce(async () => {
+      await useAuthStore.getState().clearSession();
+      throw { status: 401, message: "Token revoked", fieldErrors: {} };
+    });
+
+    await useAuthStore.getState().hydrate();
+    const state = useAuthStore.getState();
+    expect(state.isHydrated).toBe(true);
+    expect(state.isAuthenticated).toBe(false);
+    expect(state.user).toBeNull();
+    expect(state.accessToken).toBeNull();
+  });
+
+  it("clears session in setSession if /auth/me/ fails when user is omitted", async () => {
+    jest.spyOn(authApi, "me").mockRejectedValueOnce({
+      status: 401,
+      message: "Unauthorized",
+      fieldErrors: {},
+    });
+
+    await expect(
+      useAuthStore.getState().setSession({ access: "bad-acc", refresh: "bad-ref" }),
+    ).rejects.toMatchObject({ status: 401 });
+
+    const state = useAuthStore.getState();
+    expect(state.isAuthenticated).toBe(false);
+    expect(state.accessToken).toBeNull();
+    expect(state.user).toBeNull();
+  });
 });

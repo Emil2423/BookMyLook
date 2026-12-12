@@ -55,12 +55,16 @@ export function BookingsHistoryScreen() {
 
   const handleConfirmCancel = async () => {
     if (!cancelTarget) return;
-    await cancelMutation.mutateAsync({
-      appointmentId: cancelTarget.id,
-      reason: cancelReason.trim() || undefined,
-    });
-    setCancelTarget(null);
-    setCancelReason("");
+    try {
+      await cancelMutation.mutateAsync({
+        appointmentId: cancelTarget.id,
+        reason: cancelReason.trim() || undefined,
+      });
+      setCancelTarget(null);
+      setCancelReason("");
+    } catch {
+      // Error surfaced via cancelMutation.error inside dialog and ErrorBanner
+    }
   };
 
   const apiErr = query.error
@@ -216,6 +220,9 @@ export function BookingsHistoryScreen() {
         <Dialog visible={Boolean(cancelTarget)} onDismiss={() => setCancelTarget(null)}>
           <Dialog.Title>{t("bookings.cancelConfirm")}</Dialog.Title>
           <Dialog.Content>
+            {cancelMutation.error ? (
+              <ErrorBanner message={normalizeApiError(cancelMutation.error).message} />
+            ) : null}
             <TextInput
               label={t("bookings.cancellationReason")}
               value={cancelReason}

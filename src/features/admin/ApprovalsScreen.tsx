@@ -39,11 +39,13 @@ interface ReviewTarget {
 function ReviewDialogBody({
   target,
   saving,
+  dialogError,
   onDismiss,
   onSubmit,
 }: {
   target: ReviewTarget;
   saving: boolean;
+  dialogError: string | null;
   onDismiss: () => void;
   onSubmit: (note: string) => Promise<void>;
 }) {
@@ -66,6 +68,7 @@ function ReviewDialogBody({
         {target.status === "REJECTED" ? t("admin.reject") : t("admin.requestChanges")}
       </Dialog.Title>
       <Dialog.Content style={styles.dialogBody}>
+        <ErrorBanner message={dialogError} />
         <Text variant="bodyMedium">{target.salon.name}</Text>
         <TextInput
           label={t("admin.adminNoteLabel")}
@@ -232,14 +235,21 @@ export function ApprovalsScreen() {
             <ReviewDialogBody
               target={reviewTarget}
               saving={reviewMutation.isPending}
+              dialogError={
+                reviewMutation.error ? normalizeApiError(reviewMutation.error).message : null
+              }
               onDismiss={() => setReviewTarget(null)}
               onSubmit={async (note) => {
-                await reviewMutation.mutateAsync({
-                  salonId: reviewTarget.salon.id,
-                  status: reviewTarget.status,
-                  admin_note: note,
-                });
-                setReviewTarget(null);
+                try {
+                  await reviewMutation.mutateAsync({
+                    salonId: reviewTarget.salon.id,
+                    status: reviewTarget.status,
+                    admin_note: note,
+                  });
+                  setReviewTarget(null);
+                } catch {
+                  // Error surfaced via reviewMutation.error
+                }
               }}
             />
           ) : null}

@@ -40,9 +40,13 @@ export function LoginScreen() {
   });
 
   const onSubmit = async (values: LoginFormValues) => {
-    const role = await loginMutation.mutateAsync(values);
-    if (role) {
-      router.replace(roleHomeRoute(role) as never);
+    try {
+      const role = await loginMutation.mutateAsync(values);
+      if (role) {
+        router.replace(roleHomeRoute(role) as never);
+      }
+    } catch {
+      // Normalized error displayed via loginMutation.error
     }
   };
 
