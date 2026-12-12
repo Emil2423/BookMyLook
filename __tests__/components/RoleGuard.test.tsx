@@ -16,8 +16,8 @@ describe("RoleGuard", () => {
     });
   });
 
-  it("redirects unauthenticated users to /(auth)/login", () => {
-    const { getByTestId, queryByText } = renderWithProviders(
+  it("redirects unauthenticated users to /(auth)/login", async () => {
+    const { getByTestId, queryByText } = await renderWithProviders(
       <RoleGuard allowedRoles={["CUSTOMER"]}>
         <Text>Protected Screen</Text>
       </RoleGuard>,
@@ -27,7 +27,7 @@ describe("RoleGuard", () => {
     expect(queryByText("Protected Screen")).toBeNull();
   });
 
-  it("redirects mismatched role to its own portal home route", () => {
+  it("redirects mismatched role to its own portal home route", async () => {
     useAuthStore.setState({
       isHydrated: true,
       isAuthenticated: true,
@@ -46,7 +46,7 @@ describe("RoleGuard", () => {
       },
     });
 
-    const { getByTestId, queryByText } = renderWithProviders(
+    const { getByTestId, queryByText } = await renderWithProviders(
       <RoleGuard allowedRoles={["OWNER"]}>
         <Text>Owner Only</Text>
       </RoleGuard>,
@@ -56,7 +56,7 @@ describe("RoleGuard", () => {
     expect(queryByText("Owner Only")).toBeNull();
   });
 
-  it("renders children when user role is allowed", () => {
+  it("renders children when user role is allowed", async () => {
     useAuthStore.setState({
       isHydrated: true,
       isAuthenticated: true,
@@ -75,7 +75,7 @@ describe("RoleGuard", () => {
       },
     });
 
-    const { getByText } = renderWithProviders(
+    const { getByText } = await renderWithProviders(
       <RoleGuard allowedRoles={["OWNER"]}>
         <Text>Owner Dashboard</Text>
       </RoleGuard>,
