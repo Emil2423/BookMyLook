@@ -1,17 +1,29 @@
-import React, { useState } from "react";
-import { FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import React, { useState, type ComponentProps } from "react";
+import {
+  FlatList,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { ActivityIndicator, IconButton, Searchbar, Text, useTheme } from "react-native-paper";
+import { IconButton, Searchbar, Text, useTheme } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { normalizeApiError } from "@/api/errors";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { NotificationsBell } from "@/components/NotificationsBell";
 import { SalonCard } from "@/components/SalonCard";
 import { SalonMapView } from "@/components/SalonMapView";
-import { normalizeApiError } from "@/api/errors";
+import {
+  FadeSlideIn,
+  ResponsiveContainer,
+  SalonCardSkeleton,
+  ScalePressable,
+} from "@/components/motion";
 import { useLocation } from "@/hooks/useLocation";
-import { fontFamilies } from "@/theme/tokens";
+import { fontFamilies, shadows } from "@/theme/tokens";
 import type { GenderType } from "@/types/enums";
 import type { SalonFilterParams } from "@/types/models";
 import { FilterSheet } from "./FilterSheet";
@@ -22,12 +34,37 @@ import {
   useUnreadNotificationsCount,
 } from "./useSalons";
 
+type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
 const GENDER_OPTIONS: (GenderType | "ALL")[] = ["ALL", "MEN", "WOMEN", "UNISEX"];
+
+function categoryIconName(name: string): IconName {
+  const lower = name.toLowerCase();
+  if (lower.includes("beard") || lower.includes("shave") || lower.includes("groom")) {
+    return "face-man-shimmer-outline";
+  }
+  if (lower.includes("color") || lower.includes("dye") || lower.includes("makeup")) {
+    return "palette-outline";
+  }
+  if (lower.includes("spa") || lower.includes("massage") || lower.includes("skin") || lower.includes("facial")) {
+    return "spa-outline";
+  }
+  if (lower.includes("nail") || lower.includes("manicure")) {
+    return "hand-heart-outline";
+  }
+  if (lower.includes("hair") || lower.includes("cut") || lower.includes("styling")) {
+    return "content-cut";
+  }
+  return "star-four-points-outline";
+}
 
 export function ExploreScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 740;
+
   const { loading: locLoading, error: locError, requestLocation, clearLocation } = useLocation();
 
   const [filters, setFilters] = useState<SalonFilterParams>({ gender_type: "ALL" });
@@ -56,148 +93,126 @@ export function ExploreScreen() {
 
   const apiErr = salonsQuery.error ? normalizeApiError(salonsQuery.error).message : null;
   const salons = salonsQuery.data ?? [];
+  const categories = categoriesQuery.data ?? [];
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.header}>
-        <View>
-          <Text variant="headlineMedium" style={[styles.heading, { color: theme.colors.onSurface }]}>
-            {t("tabs.customer.explore")}
-          </Text>
-          <View style={styles.cityRow}>
-            <MaterialCommunityIcons
-              name="map-marker-radius-outline"
-              size={14}
-              color={theme.colors.secondary}
-            />
-            <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              Baku · {salons.length}
-            </Text>
-          </View>
-        </View>
-        <NotificationsBell
-          unreadCount={unreadQuery.data ?? 0}
-          onPress={() => router.push("/(customer)/notifications")}
-        />
-      </View>
-
-      <View
-        style={[
-          styles.searchPill,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.outlineVariant,
-          },
-        ]}
-      >
-        <Searchbar
-          placeholder={t("explore.searchPlaceholder")}
-          value={filters.search ?? ""}
-          onChangeText={(text) => setFilters((prev) => ({ ...prev, search: text }))}
-          style={styles.search}
-          inputStyle={styles.searchInput}
-          elevation={0}
-          testID="explore-search-input"
-        />
-        <View style={[styles.filterDivider, { backgroundColor: theme.colors.outlineVariant }]} />
-        <View style={styles.filterBtnWrap}>
-          <IconButton
-            icon="tune"
-            size={20}
-            iconColor={activeFilterCount > 0 ? theme.colors.secondary : theme.colors.onSurface}
-            onPress={() => setFilterModalVisible(true)}
-            testID="open-filters-btn"
-            accessibilityLabel={t("common.filter")}
-            style={styles.filterIconBtn}
-          />
-          {activeFilterCount > 0 ? (
-            <View style={[styles.filterDot, { backgroundColor: theme.colors.secondary }]} />
-          ) : null}
-        </View>
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipsScroll}
-        contentContainerStyle={styles.chipsRow}
-      >
-        {GENDER_OPTIONS.map((g) => {
-          const selected = (filters.gender_type ?? "ALL") === g;
-          return (
-            <TouchableOpacity
-              key={g}
-              activeOpacity={0.78}
-              onPress={() => setFilters((prev) => ({ ...prev, gender_type: g }))}
-              testID={`gender-filter-${g}`}
-              style={[
-                styles.filterPill,
-                selected
-                  ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-                  : {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.outlineVariant,
-                    },
-              ]}
-            >
-              <Text
-                variant="labelLarge"
-                style={{
-                  color: selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
-                }}
-              >
-                {g === "ALL" ? t("common.all") : t(`enums.gender.${g}`)}
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+      <ResponsiveContainer maxWidth={1040} fill style={styles.container}>
+        <FadeSlideIn distance={8}>
+          <View style={styles.header}>
+            <View>
+              <Text variant="headlineMedium" style={[styles.heading, { color: theme.colors.onSurface }]}>
+                {t("tabs.customer.explore")}
               </Text>
-            </TouchableOpacity>
-          );
-        })}
+              <View style={styles.cityRow}>
+                <View style={[styles.cityDot, { backgroundColor: theme.colors.secondary }]} />
+                <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                  Baku · {t("explore.venuesCount", { count: salons.length })}
+                </Text>
+              </View>
+            </View>
+            <NotificationsBell
+              unreadCount={unreadQuery.data ?? 0}
+              onPress={() => router.push("/(customer)/notifications")}
+            />
+          </View>
+        </FadeSlideIn>
 
-        <TouchableOpacity
-          activeOpacity={0.78}
-          disabled={locLoading}
-          onPress={() => void handleUseLocation()}
-          testID="use-my-location-btn"
+        <View
           style={[
-            styles.filterPill,
-            styles.iconFilterPill,
-            filters.lat
-              ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-              : {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.outlineVariant,
-                },
+            styles.searchPill,
+            shadows.card,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.outlineVariant,
+            },
           ]}
         >
-          <MaterialCommunityIcons
-            name="crosshairs-gps"
-            size={14}
-            color={filters.lat ? theme.colors.onPrimary : theme.colors.onSurfaceVariant}
+          <Searchbar
+            placeholder={t("explore.searchPlaceholder")}
+            value={filters.search ?? ""}
+            onChangeText={(text) => setFilters((prev) => ({ ...prev, search: text }))}
+            style={styles.search}
+            inputStyle={styles.searchInput}
+            elevation={0}
+            testID="explore-search-input"
           />
-          <Text
-            variant="labelLarge"
-            style={{
-              color: filters.lat ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
-            }}
-          >
-            {t("explore.useMyLocation")}
-          </Text>
-        </TouchableOpacity>
+          {activeFilterCount > 0 ? (
+            <View style={[styles.activeBadgePill, { backgroundColor: theme.colors.secondaryContainer }]}>
+              <Text variant="labelSmall" style={{ color: theme.colors.secondary, fontFamily: fontFamilies.semiBold }}>
+                {t("explore.activeFilters", { count: activeFilterCount })}
+              </Text>
+            </View>
+          ) : null}
+          <View style={[styles.filterDivider, { backgroundColor: theme.colors.outlineVariant }]} />
+          <View style={styles.filterBtnWrap}>
+            <IconButton
+              icon="tune"
+              size={20}
+              iconColor={activeFilterCount > 0 ? theme.colors.secondary : theme.colors.onSurface}
+              onPress={() => setFilterModalVisible(true)}
+              testID="open-filters-btn"
+              accessibilityLabel={t("common.filter")}
+              style={styles.filterIconBtn}
+            />
+            {activeFilterCount > 0 ? (
+              <View style={[styles.filterDot, { backgroundColor: theme.colors.secondary }]} />
+            ) : null}
+          </View>
+        </View>
 
-        {(categoriesQuery.data ?? []).map((cat) => {
-          const selected = filters.category_id === cat.id;
-          return (
-            <TouchableOpacity
-              key={cat.id}
-              activeOpacity={0.78}
-              onPress={() =>
-                setFilters((prev) => ({
-                  ...prev,
-                  category_id: prev.category_id === cat.id ? undefined : cat.id,
-                }))
-              }
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipsScroll}
+          contentContainerStyle={styles.chipsRow}
+        >
+          {GENDER_OPTIONS.map((g) => {
+            const selected = (filters.gender_type ?? "ALL") === g;
+            return (
+              <ScalePressable
+                key={g}
+                haptic="selection"
+                scaleTo={0.95}
+                onPress={() => setFilters((prev) => ({ ...prev, gender_type: g }))}
+                testID={`gender-filter-${g}`}
+              >
+                <View
+                  style={[
+                    styles.filterPill,
+                    selected
+                      ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+                      : {
+                          backgroundColor: theme.colors.surface,
+                          borderColor: theme.colors.outlineVariant,
+                        },
+                  ]}
+                >
+                  <Text
+                    variant="labelLarge"
+                    style={{
+                      color: selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
+                    }}
+                  >
+                    {g === "ALL" ? t("common.all") : t(`enums.gender.${g}`)}
+                  </Text>
+                </View>
+              </ScalePressable>
+            );
+          })}
+
+          <ScalePressable
+            haptic="selection"
+            scaleTo={0.95}
+            disabled={locLoading}
+            onPress={() => void handleUseLocation()}
+            testID="use-my-location-btn"
+          >
+            <View
               style={[
                 styles.filterPill,
-                selected
+                styles.iconFilterPill,
+                filters.lat
                   ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
                   : {
                       backgroundColor: theme.colors.surface,
@@ -205,75 +220,159 @@ export function ExploreScreen() {
                     },
               ]}
             >
+              <MaterialCommunityIcons
+                name="crosshairs-gps"
+                size={14}
+                color={filters.lat ? theme.colors.onPrimary : theme.colors.onSurfaceVariant}
+              />
               <Text
                 variant="labelLarge"
                 style={{
-                  color: selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
+                  color: filters.lat ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
                 }}
               >
-                {cat.name}
+                {t("explore.useMyLocation")}
               </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      <ErrorBanner message={locError} />
-      <ErrorBanner message={apiErr} onRetry={() => void salonsQuery.refetch()} />
-
-      {salonsQuery.isLoading ? (
-        <ActivityIndicator size="large" style={styles.loader} />
-      ) : viewMode === "map" ? (
-        <ScrollView contentContainerStyle={styles.listContent}>
-          <SalonMapView
-            salons={salons}
-            onSelectSalon={(id) => router.push(`/(customer)/salon/${id}`)}
-          />
+            </View>
+          </ScalePressable>
         </ScrollView>
-      ) : (
-        <FlatList
-          data={salons}
-          keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.listContent}
-          onRefresh={() => void salonsQuery.refetch()}
-          refreshing={salonsQuery.isRefetching}
-          renderItem={({ item }) => (
-            <SalonCard
-              salon={item}
-              onPress={() => router.push(`/(customer)/salon/${item.id}`)}
-              onToggleFavorite={() =>
-                favMutation.mutate({ salonId: item.id, isFavorite: Boolean(item.is_favorite) })
-              }
-            />
-          )}
-          ListEmptyComponent={
-            <EmptyState
-              icon="store-search-outline"
-              title={t("explore.emptyTitle")}
-              subtitle={t("explore.emptySubtitle")}
-            />
-          }
-        />
-      )}
 
-      <TouchableOpacity
-        activeOpacity={0.86}
-        onPress={() => setViewMode((m) => (m === "list" ? "map" : "list"))}
-        testID="toggle-map-view"
-        style={[
-          styles.floatingMapPill,
-          { backgroundColor: theme.colors.primary },
-        ]}
-      >
-        <MaterialCommunityIcons
-          name={viewMode === "list" ? "map-outline" : "format-list-bulleted"}
-          size={16}
-          color={theme.colors.onPrimary}
-        />
-        <Text variant="labelLarge" style={{ color: theme.colors.onPrimary }}>
-          {viewMode === "list" ? t("explore.mapView") : t("explore.listView")}
-        </Text>
-      </TouchableOpacity>
+        {categories.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.categoryScroll}
+            contentContainerStyle={styles.chipsRow}
+          >
+            {categories.map((cat) => {
+              const selected = filters.category_id === cat.id;
+              return (
+                <ScalePressable
+                  key={cat.id}
+                  haptic="selection"
+                  scaleTo={0.95}
+                  onPress={() =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      category_id: prev.category_id === cat.id ? undefined : cat.id,
+                    }))
+                  }
+                >
+                  <View
+                    style={[
+                      styles.categoryPill,
+                      selected
+                        ? {
+                            backgroundColor: theme.colors.secondaryContainer,
+                            borderColor: theme.colors.secondary,
+                          }
+                        : {
+                            backgroundColor: theme.colors.surfaceVariant,
+                            borderColor: theme.colors.outlineVariant,
+                          },
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name={categoryIconName(cat.name)}
+                      size={14}
+                      color={selected ? theme.colors.secondary : theme.colors.onSurfaceVariant}
+                    />
+                    <Text
+                      variant="labelMedium"
+                      style={{
+                        color: selected ? theme.colors.secondary : theme.colors.onSurfaceVariant,
+                        fontFamily: fontFamilies.semiBold,
+                      }}
+                    >
+                      {cat.name}
+                    </Text>
+                  </View>
+                </ScalePressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        <ErrorBanner message={locError} />
+        <ErrorBanner message={apiErr} onRetry={() => void salonsQuery.refetch()} />
+
+        {salonsQuery.isLoading ? (
+          <ScrollView contentContainerStyle={styles.listContent}>
+            <View style={isWide ? styles.skeletonGrid : undefined}>
+              <View style={isWide ? styles.gridItem : undefined}>
+                <SalonCardSkeleton />
+              </View>
+              <View style={isWide ? styles.gridItem : undefined}>
+                <SalonCardSkeleton />
+              </View>
+            </View>
+          </ScrollView>
+        ) : viewMode === "map" ? (
+          <ScrollView contentContainerStyle={styles.listContent}>
+            <SalonMapView
+              salons={salons}
+              onSelectSalon={(id) => router.push(`/(customer)/salon/${id}`)}
+            />
+          </ScrollView>
+        ) : (
+          <FlatList
+            key={isWide ? "grid-2" : "list-1"}
+            data={salons}
+            numColumns={isWide ? 2 : 1}
+            columnWrapperStyle={isWide ? styles.gridRow : undefined}
+            keyExtractor={(item) => String(item.id)}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            onRefresh={() => void salonsQuery.refetch()}
+            refreshing={salonsQuery.isRefetching}
+            renderItem={({ item, index }) => (
+              <View style={isWide ? styles.gridItem : undefined}>
+                <SalonCard
+                  salon={item}
+                  index={index}
+                  onPress={() => router.push(`/(customer)/salon/${item.id}`)}
+                  onToggleFavorite={() =>
+                    favMutation.mutate({ salonId: item.id, isFavorite: Boolean(item.is_favorite) })
+                  }
+                />
+              </View>
+            )}
+            ListEmptyComponent={
+              <EmptyState
+                icon="store-search-outline"
+                title={t("explore.emptyTitle")}
+                subtitle={t("explore.emptySubtitle")}
+              />
+            }
+          />
+        )}
+
+        <View style={styles.floatingWrap}>
+          <ScalePressable
+            haptic="medium"
+            scaleTo={0.94}
+            onPress={() => setViewMode((m) => (m === "list" ? "map" : "list"))}
+            testID="toggle-map-view"
+          >
+            <View
+              style={[
+                styles.floatingMapPill,
+                shadows.floating,
+                { backgroundColor: theme.colors.primary },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={viewMode === "list" ? "map-outline" : "format-list-bulleted"}
+                size={16}
+                color={theme.colors.onPrimary}
+              />
+              <Text variant="labelLarge" style={{ color: theme.colors.onPrimary }}>
+                {viewMode === "list" ? t("explore.mapView") : t("explore.listView")}
+              </Text>
+            </View>
+          </ScalePressable>
+        </View>
+      </ResponsiveContainer>
 
       <FilterSheet
         visible={filterModalVisible}
@@ -290,6 +389,7 @@ export function ExploreScreen() {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
   header: {
     flexDirection: "row",
@@ -297,8 +397,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 12,
   },
-  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.4 },
-  cityRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.5 },
+  cityRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
+  cityDot: { width: 7, height: 7, borderRadius: 3.5 },
   searchPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -310,6 +411,12 @@ const styles = StyleSheet.create({
   },
   search: { flex: 1, backgroundColor: "transparent", height: 46 },
   searchInput: { minHeight: 44 },
+  activeBadgePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    marginRight: 6,
+  },
   filterDivider: { width: 1, height: 24 },
   filterBtnWrap: { position: "relative" },
   filterIconBtn: { margin: 0 },
@@ -321,7 +428,8 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 3.5,
   },
-  chipsScroll: { minHeight: 40, maxHeight: 46, flexGrow: 0, flexShrink: 0, marginBottom: 12 },
+  chipsScroll: { minHeight: 40, maxHeight: 44, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
+  categoryScroll: { minHeight: 36, maxHeight: 40, flexGrow: 0, flexShrink: 0, marginBottom: 12 },
   chipsRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 2 },
   filterPill: {
     height: 36,
@@ -331,23 +439,32 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  categoryPill: {
+    height: 32,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+  },
   iconFilterPill: { flexDirection: "row", gap: 6 },
-  loader: { marginTop: 40 },
-  listContent: { paddingBottom: 88 },
-  floatingMapPill: {
+  gridRow: { gap: 16 },
+  gridItem: { flex: 1, maxWidth: "49%" },
+  skeletonGrid: { flexDirection: "row", gap: 16 },
+  listContent: { paddingBottom: 92 },
+  floatingWrap: {
     position: "absolute",
     bottom: 16,
     alignSelf: "center",
+  },
+  floatingMapPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     borderRadius: 999,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 6,
   },
 });

@@ -2,10 +2,12 @@ import React from "react";
 import { Tabs } from "expo-router";
 import { useTheme } from "react-native-paper";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { HeaderBackButton } from "@/components/HeaderBackButton";
 import { RoleGuard } from "@/components/RoleGuard";
+import { AnimatedTabIcon } from "@/components/motion";
+import { shadows } from "@/theme/tokens";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 
 export default function CustomerLayout() {
   const { t } = useTranslation();
@@ -29,6 +31,11 @@ export default function CustomerLayout() {
         edges={["top"]}
       >
         <Tabs
+          screenListeners={{
+            tabPress: () => {
+              void triggerSelectionHaptic();
+            },
+          }}
           screenOptions={{
             headerShown: false,
             tabBarActiveTintColor: theme.colors.primary,
@@ -38,24 +45,29 @@ export default function CustomerLayout() {
               fontFamily: "PlusJakartaSans_600SemiBold",
               lineHeight: 14,
             },
-            tabBarStyle: {
-              backgroundColor: theme.colors.surface,
-              borderTopColor: theme.colors.outlineVariant,
-              borderTopWidth: 1,
-              height: 64 + insets.bottom,
-              paddingTop: 4,
-              paddingBottom: Math.max(insets.bottom, 6),
-            },
+            tabBarStyle: [
+              shadows.sheet,
+              {
+                backgroundColor: theme.colors.surface,
+                borderTopColor: theme.colors.outlineVariant,
+                borderTopWidth: 1,
+                height: 66 + insets.bottom,
+                paddingTop: 6,
+                paddingBottom: Math.max(insets.bottom, 6),
+              },
+            ],
           }}
         >
           <Tabs.Screen
             name="explore"
             options={{
               title: t("tabs.customer.explore"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="compass-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="compass"
+                  inactiveName="compass-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),
@@ -65,10 +77,12 @@ export default function CustomerLayout() {
             name="bookings"
             options={{
               title: t("tabs.customer.bookings"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="calendar-check-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="calendar-check"
+                  inactiveName="calendar-check-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),
@@ -78,10 +92,12 @@ export default function CustomerLayout() {
             name="favorites"
             options={{
               title: t("tabs.customer.favorites"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="heart-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="heart"
+                  inactiveName="heart-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),
@@ -91,10 +107,12 @@ export default function CustomerLayout() {
             name="profile"
             options={{
               title: t("tabs.customer.profile"),
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="account-outline"
-                  color={typeof color === "string" ? color : undefined}
+              tabBarIcon: ({ focused, color, size }) => (
+                <AnimatedTabIcon
+                  focused={focused}
+                  activeName="account"
+                  inactiveName="account-outline"
+                  color={typeof color === "string" ? color : theme.colors.onSurfaceVariant}
                   size={size}
                 />
               ),

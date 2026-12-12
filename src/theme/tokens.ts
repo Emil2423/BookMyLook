@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import type { AppointmentStatus, GenderApplicability, GenderType, SalonStatus } from "@/types/enums";
 
 export const fontFamilies = {
@@ -8,10 +9,12 @@ export const fontFamilies = {
 } as const;
 
 export const brandColors = {
-  primary: "#0F0F10",
-  primaryDark: "#FAFAFA",
-  secondary: "#C2410C",
-  secondaryDark: "#FB923C",
+  primary: "#111113",
+  primaryDark: "#FAF8F5",
+  secondary: "#B8431B",
+  secondaryDark: "#F2845C",
+  accentGold: "#C99A5B",
+  accentGoldDark: "#DFB67A",
   success: "#047857",
   successDark: "#6EE7B7",
   warning: "#B45309",
@@ -19,6 +22,45 @@ export const brandColors = {
   danger: "#B91C1C",
   info: "#1D4ED8",
 };
+
+export const shadows = {
+  card: Platform.select({
+    web: {
+      boxShadow: "0px 8px 24px rgba(17, 17, 19, 0.06)",
+    },
+    default: {
+      shadowColor: "#111113",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.06,
+      shadowRadius: 16,
+      elevation: 2,
+    },
+  }),
+  floating: Platform.select({
+    web: {
+      boxShadow: "0px 10px 28px rgba(17, 17, 19, 0.14)",
+    },
+    default: {
+      shadowColor: "#111113",
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.14,
+      shadowRadius: 20,
+      elevation: 6,
+    },
+  }),
+  sheet: Platform.select({
+    web: {
+      boxShadow: "0px -6px 24px rgba(17, 17, 19, 0.08)",
+    },
+    default: {
+      shadowColor: "#111113",
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 18,
+      elevation: 5,
+    },
+  }),
+} as const;
 
 export const spacing = {
   xs: 4,

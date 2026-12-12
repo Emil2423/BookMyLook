@@ -145,6 +145,10 @@
     "minPrice": "Min. qiymət (₼)",
     "maxPrice": "Maks. qiymət (₼)",
     "fromPrice": "{{price}}-dən",
+    "venuesCount": "{{count}} studiya",
+    "topRated": "Yüksək reytinq",
+    "bookCta": "Randevu",
+    "activeFilters": "{{count}} aktiv",
     "emptyTitle": "Uyğun salon tapılmadı",
     "emptySubtitle": "Filtrləri təmizləyin və ya axtarışı genişləndirin.",
     "mapFallbackHint": "Salon koordinatları ilə interaktiv xəritə görünüşü."
@@ -156,6 +160,7 @@
     "reviews": "Rəylər",
     "noReviews": "Hələ rəy yoxdur.",
     "portfolio": "Usta portfoliosu",
+    "viewWork": "Portfolio",
     "selectedSummary": "{{count}} seçildi · {{duration}} · {{price}}",
     "bookNow": "Randevuya davam et",
     "selectAtLeastOne": "Randevu üçün ən azı bir xidmət seçin."
@@ -186,7 +191,9 @@
     "confirmedBanner": "Təsdiqlənib — Bu kodu salon kassasında təqdim edin.",
     "itemizedServices": "Seçilmiş xidmətlər",
     "dateTimeLabel": "Tarix və saat",
-    "viewVoucher": "Vauçerə bax"
+    "viewVoucher": "Vauçerə bax",
+    "copyCode": "Kopyala",
+    "copied": "Kopyalandı"
   },
   "bookings": {
     "title": "Randevularım",

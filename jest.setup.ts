@@ -73,6 +73,25 @@ jest.mock("expo-clipboard", () => ({
   getStringAsync: jest.fn(async () => ""),
 }));
 
+// Mock expo-haptics
+jest.mock("expo-haptics", () => ({
+  ImpactFeedbackStyle: { Light: "Light", Medium: "Medium", Heavy: "Heavy" },
+  NotificationFeedbackType: { Success: "Success", Warning: "Warning", Error: "Error" },
+  selectionAsync: jest.fn(async () => undefined),
+  impactAsync: jest.fn(async () => undefined),
+  notificationAsync: jest.fn(async () => undefined),
+}));
+
+// Mock expo-blur
+jest.mock("expo-blur", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+  return {
+    BlurView: ({ children, ...props }: { children?: unknown; [key: string]: unknown }) =>
+      React.createElement(View, { testID: props.testID ?? "mock-blur-view", ...props }, children),
+  };
+});
+
 // Mock expo-font & @expo-google-fonts/plus-jakarta-sans
 jest.mock("expo-font", () => ({
   useFonts: jest.fn(() => [true, null]),
