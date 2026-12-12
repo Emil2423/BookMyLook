@@ -99,7 +99,9 @@ function extractImageUri(value: unknown, fallbackSeed: string): string {
   if (value && typeof value === "object" && "uri" in (value as Record<string, unknown>)) {
     return String((value as { uri: string }).uri);
   }
-  return `https://picsum.photos/seed/${fallbackSeed}/600/400`;
+  if (fallbackSeed.includes("salon2")) return "local://ganjlik-beauty";
+  if (fallbackSeed.includes("spa")) return "local://heritage-spa";
+  return "local://nizami-barber";
 }
 
 function parseUrlAndQuery(config: InternalAxiosRequestConfig): {

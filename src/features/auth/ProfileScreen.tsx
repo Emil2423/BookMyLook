@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { Button, Chip, HelperText, Surface, Text, TextInput, useTheme } from "react-native-paper";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Button, HelperText, Surface, Text, TextInput, useTheme } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { authApi } from "@/api/auth";
@@ -10,6 +11,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useAuthStore } from "@/store/authStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
+import { fontFamilies } from "@/theme/tokens";
 import { useLogout } from "./useAuthMutations";
 
 export function ProfileScreen() {
@@ -54,7 +56,7 @@ export function ProfileScreen() {
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={styles.container}
     >
-      <Text variant="headlineSmall" style={styles.heading}>
+      <Text variant="headlineMedium" style={[styles.heading, { color: theme.colors.onSurface }]}>
         {t("profile.title")}
       </Text>
 
@@ -63,20 +65,30 @@ export function ProfileScreen() {
           styles.heroCard,
           { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
         ]}
-        elevation={1}
+        elevation={0}
       >
-        <AvatarBadge name={user?.full_name ?? t("common.appName")} size={56} />
+        <AvatarBadge name={user?.full_name ?? t("common.appName")} size={54} />
         <View style={styles.heroInfo}>
-          <Text variant="titleLarge" style={styles.bold}>
+          <Text variant="titleLarge" style={[styles.semi, { color: theme.colors.onSurface }]}>
             {user?.full_name ?? ""}
           </Text>
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
             {user?.email ?? ""}
           </Text>
           {user?.role ? (
-            <Chip compact icon="shield-account-outline" style={styles.roleBadge}>
-              {t(`enums.role.${user.role}`)}
-            </Chip>
+            <View
+              style={[
+                styles.roleTag,
+                {
+                  backgroundColor: theme.colors.surfaceVariant,
+                  borderColor: theme.colors.outlineVariant,
+                },
+              ]}
+            >
+              <Text variant="labelSmall" style={{ color: theme.colors.onSurface }}>
+                {t(`enums.role.${user.role}`)}
+              </Text>
+            </View>
           ) : null}
         </View>
       </Surface>
@@ -86,7 +98,7 @@ export function ProfileScreen() {
           styles.card,
           { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
         ]}
-        elevation={1}
+        elevation={0}
       >
         <SectionHeader title={t("profile.accountDetails")} />
 
@@ -95,7 +107,7 @@ export function ProfileScreen() {
           value={fullName}
           onChangeText={setFullName}
           mode="outlined"
-          left={<TextInput.Icon icon="account-outline" />}
+          outlineStyle={styles.inputOutline}
           testID="profile-fullname-input"
         />
         <TextInput
@@ -103,7 +115,7 @@ export function ProfileScreen() {
           value={phone}
           onChangeText={setPhone}
           mode="outlined"
-          left={<TextInput.Icon icon="phone-outline" />}
+          outlineStyle={styles.inputOutline}
           testID="profile-phone-input"
         />
         {feedback ? (
@@ -116,7 +128,12 @@ export function ProfileScreen() {
             {errorMsg}
           </HelperText>
         ) : null}
-        <Button mode="contained" icon="content-save-outline" loading={saving} onPress={() => void handleSave()}>
+        <Button
+          mode="contained"
+          loading={saving}
+          onPress={() => void handleSave()}
+          style={styles.saveBtn}
+        >
           {t("profile.saveChanges")}
         </Button>
       </Surface>
@@ -126,46 +143,84 @@ export function ProfileScreen() {
           styles.card,
           { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
         ]}
-        elevation={1}
+        elevation={0}
       >
         <SectionHeader title={t("profile.theme")} />
-        <View style={styles.chipRow}>
-          <Chip
-            icon="weather-sunny"
-            selected={themeMode === "light"}
-            onPress={() => void setThemeMode("light")}
-            testID="theme-light-chip"
-          >
-            {t("profile.lightMode")}
-          </Chip>
-          <Chip
-            icon="moon-waning-crescent"
-            selected={themeMode === "dark"}
-            onPress={() => void setThemeMode("dark")}
-            testID="theme-dark-chip"
-          >
-            {t("profile.darkMode")}
-          </Chip>
+        <View style={styles.pillRow}>
+          {[
+            { mode: "light" as const, label: t("profile.lightMode"), icon: "weather-sunny" as const, id: "theme-light-chip" },
+            { mode: "dark" as const, label: t("profile.darkMode"), icon: "moon-waning-crescent" as const, id: "theme-dark-chip" },
+          ].map((item) => {
+            const active = themeMode === item.mode;
+            return (
+              <TouchableOpacity
+                key={item.mode}
+                activeOpacity={0.8}
+                onPress={() => void setThemeMode(item.mode)}
+                testID={item.id}
+                style={[
+                  styles.prefPill,
+                  active
+                    ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+                    : {
+                        backgroundColor: theme.colors.surfaceVariant,
+                        borderColor: theme.colors.outlineVariant,
+                      },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name={item.icon}
+                  size={16}
+                  color={active ? theme.colors.onPrimary : theme.colors.onSurfaceVariant}
+                />
+                <Text
+                  variant="labelLarge"
+                  style={{ color: active ? theme.colors.onPrimary : theme.colors.onSurface }}
+                >
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <SectionHeader title={t("profile.language")} />
-        <View style={styles.chipRow}>
-          <Chip
-            icon="translate"
-            selected={locale === "en"}
-            onPress={() => void setLocale("en")}
-            testID="locale-en-chip"
-          >
-            {t("profile.english")}
-          </Chip>
-          <Chip
-            icon="translate"
-            selected={locale === "az"}
-            onPress={() => void setLocale("az")}
-            testID="locale-az-chip"
-          >
-            {t("profile.azerbaijani")}
-          </Chip>
+        <View style={styles.pillRow}>
+          {[
+            { code: "en" as const, label: t("profile.english"), id: "locale-en-chip" },
+            { code: "az" as const, label: t("profile.azerbaijani"), id: "locale-az-chip" },
+          ].map((item) => {
+            const active = locale === item.code;
+            return (
+              <TouchableOpacity
+                key={item.code}
+                activeOpacity={0.8}
+                onPress={() => void setLocale(item.code)}
+                testID={item.id}
+                style={[
+                  styles.prefPill,
+                  active
+                    ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+                    : {
+                        backgroundColor: theme.colors.surfaceVariant,
+                        borderColor: theme.colors.outlineVariant,
+                      },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="translate"
+                  size={16}
+                  color={active ? theme.colors.onPrimary : theme.colors.onSurfaceVariant}
+                />
+                <Text
+                  variant="labelLarge"
+                  style={{ color: active ? theme.colors.onPrimary : theme.colors.onSurface }}
+                >
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </Surface>
 
@@ -174,6 +229,7 @@ export function ProfileScreen() {
         icon="logout"
         textColor={theme.colors.error}
         onPress={() => void handleLogout()}
+        style={[styles.logoutBtn, { borderColor: theme.colors.outlineVariant }]}
         testID="profile-logout-btn"
       >
         {t("auth.logout")}
@@ -184,18 +240,37 @@ export function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 32 },
-  heading: { fontWeight: "800" },
+  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.4 },
   heroCard: {
     flexDirection: "row",
     alignItems: "center",
     padding: 16,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
     gap: 14,
   },
-  heroInfo: { flex: 1, gap: 4 },
-  roleBadge: { alignSelf: "flex-start", marginTop: 2 },
-  card: { padding: 16, borderRadius: 18, borderWidth: 1, gap: 12 },
-  bold: { fontWeight: "700" },
-  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  heroInfo: { flex: 1, gap: 3 },
+  roleTag: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  card: { padding: 16, borderRadius: 16, borderWidth: 1, gap: 12 },
+  inputOutline: { borderRadius: 12 },
+  saveBtn: { borderRadius: 12, marginTop: 2 },
+  semi: { fontFamily: fontFamilies.semiBold },
+  pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  prefPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  logoutBtn: { borderRadius: 12, marginTop: 4 },
 });

@@ -1,8 +1,9 @@
 import React from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Surface, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 import { usePreferencesStore } from "@/store/preferencesStore";
+import { fontFamilies } from "@/theme/tokens";
 import type { Service } from "@/types/models";
 import { formatDuration, formatPrice } from "@/utils/format";
 import { GenderBadge } from "./GenderBadge";
@@ -20,78 +21,113 @@ export function ServiceRow({ service, selected, onToggle }: ServiceRowProps) {
   return (
     <TouchableOpacity
       onPress={onToggle}
-      activeOpacity={0.82}
-      style={styles.touchWrap}
+      activeOpacity={0.78}
+      style={[
+        styles.row,
+        {
+          borderBottomColor: theme.colors.outlineVariant,
+        },
+      ]}
       testID={`service-row-${service.id}`}
     >
-      <Surface
-        style={[
-          styles.row,
-          {
-            borderColor: selected ? theme.colors.primary : theme.colors.outlineVariant,
-            backgroundColor: selected ? theme.colors.primaryContainer : theme.colors.surface,
-            borderLeftWidth: selected ? 4 : 1,
-          },
-        ]}
-        elevation={0}
-      >
-        <MaterialCommunityIcons
-          name={selected ? "check-circle" : "plus-circle-outline"}
-          size={24}
-          color={selected ? theme.colors.primary : theme.colors.onSurfaceVariant}
-        />
-        <View style={styles.info}>
-          <View style={styles.titleRow}>
-            <Text variant="titleSmall" style={styles.name}>
-              {service.name}
-            </Text>
+      <View style={styles.info}>
+        <View style={styles.titleRow}>
+          <Text
+            variant="titleSmall"
+            style={[styles.name, { color: theme.colors.onSurface }]}
+          >
+            {service.name}
+          </Text>
+          {service.gender_applicability !== "ALL" ? (
             <GenderBadge value={service.gender_applicability} />
-          </View>
-          {service.description ? (
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              {service.description}
-            </Text>
           ) : null}
-          <View style={styles.durationRow}>
-            <MaterialCommunityIcons
-              name="clock-outline"
-              size={14}
-              color={theme.colors.onSurfaceVariant}
-            />
-            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-              {formatDuration(service.duration_minutes, locale)}
-            </Text>
-          </View>
         </View>
+        {service.description ? (
+          <Text
+            variant="bodySmall"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
+            {service.description}
+          </Text>
+        ) : null}
+        <Text
+          variant="labelSmall"
+          style={[styles.duration, { color: theme.colors.onSurfaceVariant }]}
+        >
+          {formatDuration(service.duration_minutes, locale)}
+        </Text>
+      </View>
+
+      <View style={styles.rightCluster}>
+        <Text
+          variant="titleSmall"
+          style={[styles.price, { color: theme.colors.onSurface }]}
+        >
+          {formatPrice(service.price)}
+        </Text>
         <View
           style={[
-            styles.priceTag,
-            { backgroundColor: selected ? theme.colors.surface : theme.colors.surfaceVariant },
+            styles.toggleCircle,
+            selected
+              ? {
+                  backgroundColor: theme.colors.primary,
+                  borderColor: theme.colors.primary,
+                }
+              : {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outline,
+                },
           ]}
         >
-          <Text variant="titleSmall" style={[styles.price, { color: theme.colors.primary }]}>
-            {formatPrice(service.price)}
-          </Text>
+          <MaterialCommunityIcons
+            name={selected ? "check" : "plus"}
+            size={16}
+            color={selected ? theme.colors.onPrimary : theme.colors.onSurface}
+          />
         </View>
-      </Surface>
+      </View>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  touchWrap: { marginBottom: 10 },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 14,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  info: {
+    flex: 1,
+    gap: 3,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  name: {
+    fontFamily: fontFamilies.semiBold,
+  },
+  duration: {
+    marginTop: 2,
+  },
+  rightCluster: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  price: {
+    fontFamily: fontFamilies.semiBold,
+  },
+  toggleCircle: {
+    width: 32,
+    height: 32,
     borderRadius: 16,
     borderWidth: 1,
-    gap: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  info: { flex: 1, gap: 4 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  name: { fontWeight: "700" },
-  durationRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
-  priceTag: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  price: { fontWeight: "800" },
 });

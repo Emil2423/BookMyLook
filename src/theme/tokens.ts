@@ -1,16 +1,23 @@
 import type { AppointmentStatus, GenderApplicability, GenderType, SalonStatus } from "@/types/enums";
 
+export const fontFamilies = {
+  regular: "PlusJakartaSans_400Regular",
+  medium: "PlusJakartaSans_500Medium",
+  semiBold: "PlusJakartaSans_600SemiBold",
+  bold: "PlusJakartaSans_700Bold",
+} as const;
+
 export const brandColors = {
-  primary: "#6B2D5C", // Warm Plum
-  primaryDark: "#E2A6D5",
-  secondary: "#C88A3B", // Burnished Gold
-  secondaryDark: "#EAC07B",
-  success: "#1B7A6E",
-  successDark: "#6CD4C3",
-  warning: "#C77700",
-  warningDark: "#F5BA5B",
-  danger: "#B3261E",
-  info: "#1E4E79",
+  primary: "#0F0F10",
+  primaryDark: "#FAFAFA",
+  secondary: "#C2410C",
+  secondaryDark: "#FB923C",
+  success: "#047857",
+  successDark: "#6EE7B7",
+  warning: "#B45309",
+  warningDark: "#FCD34D",
+  danger: "#B91C1C",
+  info: "#1D4ED8",
 };
 
 export const spacing = {
@@ -23,9 +30,9 @@ export const spacing = {
 } as const;
 
 export const radii = {
-  sm: 10,
-  md: 14,
-  lg: 18,
+  sm: 8,
+  md: 12,
+  lg: 16,
   xl: 24,
   pill: 999,
 } as const;
@@ -37,47 +44,47 @@ export interface BadgeTone {
 }
 
 export const genderBadgeColors: Record<GenderType | GenderApplicability, BadgeTone> = {
-  MEN: { background: "#E3EEF8", text: "#1E4E79", border: "#9DC0E0" },
-  WOMEN: { background: "#FCE8F0", text: "#B03A6B", border: "#ECA8C4" },
-  UNISEX: { background: "#E2F4F1", text: "#1B7A6E", border: "#9AD4CB" },
-  ALL: { background: "#E2F4F1", text: "#1B7A6E", border: "#9AD4CB" },
+  MEN: { background: "#EEF2F6", text: "#1E3A5F", border: "#CBD5E1" },
+  WOMEN: { background: "#FBF0F2", text: "#881337", border: "#F1CFD6" },
+  UNISEX: { background: "#EFF6F4", text: "#115E59", border: "#C7E1DC" },
+  ALL: { background: "#EFF6F4", text: "#115E59", border: "#C7E1DC" },
 };
 
 export const genderBadgeColorsDark: Record<GenderType | GenderApplicability, BadgeTone> = {
-  MEN: { background: "#182C3D", text: "#96C4EB", border: "#2F5170" },
-  WOMEN: { background: "#3B1B2A", text: "#F2A8C4", border: "#66314A" },
-  UNISEX: { background: "#143530", text: "#8CDCD0", border: "#285E55" },
-  ALL: { background: "#143530", text: "#8CDCD0", border: "#285E55" },
+  MEN: { background: "#172231", text: "#93C5FD", border: "#293D57" },
+  WOMEN: { background: "#2E161E", text: "#FDA4AF", border: "#532735" },
+  UNISEX: { background: "#122B28", text: "#5EEAD4", border: "#214D48" },
+  ALL: { background: "#122B28", text: "#5EEAD4", border: "#214D48" },
 };
 
 export const statusBadgeColors: Record<AppointmentStatus | SalonStatus | "PAID" | "UNPAID", BadgeTone> = {
-  PENDING: { background: "#FFF4E0", text: "#9A5B00", border: "#F5CE87" },
-  CONFIRMED: { background: "#E3EEF8", text: "#1E4E79", border: "#9DC0E0" },
-  IN_PROGRESS: { background: "#F3E8F5", text: "#6B2D5C", border: "#D5A7CA" },
-  COMPLETED: { background: "#E2F4F1", text: "#1B7A6E", border: "#9AD4CB" },
-  APPROVED: { background: "#E2F4F1", text: "#1B7A6E", border: "#9AD4CB" },
-  PAID: { background: "#E2F4F1", text: "#1B7A6E", border: "#9AD4CB" },
-  UNPAID: { background: "#FFF4E0", text: "#9A5B00", border: "#F5CE87" },
-  CHANGES_REQUESTED: { background: "#FFF4E0", text: "#9A5B00", border: "#F5CE87" },
-  CANCELLED: { background: "#FCEAE9", text: "#B3261E", border: "#F0ACA8" },
-  REJECTED: { background: "#FCEAE9", text: "#B3261E", border: "#F0ACA8" },
-  SUSPENDED: { background: "#FCEAE9", text: "#B3261E", border: "#F0ACA8" },
-  NO_SHOW: { background: "#ECECEF", text: "#54565E", border: "#C4C6CE" },
+  PENDING: { background: "#FFFBEB", text: "#B45309", border: "#FDE68A" },
+  CONFIRMED: { background: "#EFF6FF", text: "#1D4ED8", border: "#BFDBFE" },
+  IN_PROGRESS: { background: "#F4F4F5", text: "#0F0F10", border: "#D4D4D8" },
+  COMPLETED: { background: "#ECFDF5", text: "#047857", border: "#A7F3D0" },
+  APPROVED: { background: "#ECFDF5", text: "#047857", border: "#A7F3D0" },
+  PAID: { background: "#ECFDF5", text: "#047857", border: "#A7F3D0" },
+  UNPAID: { background: "#FFFBEB", text: "#B45309", border: "#FDE68A" },
+  CHANGES_REQUESTED: { background: "#FFFBEB", text: "#B45309", border: "#FDE68A" },
+  CANCELLED: { background: "#FEF2F2", text: "#B91C1C", border: "#FECACA" },
+  REJECTED: { background: "#FEF2F2", text: "#B91C1C", border: "#FECACA" },
+  SUSPENDED: { background: "#FEF2F2", text: "#B91C1C", border: "#FECACA" },
+  NO_SHOW: { background: "#F4F4F5", text: "#52525B", border: "#E4E4E7" },
 };
 
 export const statusBadgeColorsDark: Record<AppointmentStatus | SalonStatus | "PAID" | "UNPAID", BadgeTone> = {
-  PENDING: { background: "#3B290B", text: "#F6CB77", border: "#6E4D16" },
-  CONFIRMED: { background: "#182C3D", text: "#96C4EB", border: "#2F5170" },
-  IN_PROGRESS: { background: "#381B33", text: "#E6A9D8", border: "#66345C" },
-  COMPLETED: { background: "#143530", text: "#8CDCD0", border: "#285E55" },
-  APPROVED: { background: "#143530", text: "#8CDCD0", border: "#285E55" },
-  PAID: { background: "#143530", text: "#8CDCD0", border: "#285E55" },
-  UNPAID: { background: "#3B290B", text: "#F6CB77", border: "#6E4D16" },
-  CHANGES_REQUESTED: { background: "#3B290B", text: "#F6CB77", border: "#6E4D16" },
-  CANCELLED: { background: "#3D1818", text: "#F4ABA6", border: "#6D2E2D" },
-  REJECTED: { background: "#3D1818", text: "#F4ABA6", border: "#6D2E2D" },
-  SUSPENDED: { background: "#3D1818", text: "#F4ABA6", border: "#6D2E2D" },
-  NO_SHOW: { background: "#292930", text: "#C7C9D1", border: "#484952" },
+  PENDING: { background: "#2E1D07", text: "#FCD34D", border: "#66400F" },
+  CONFIRMED: { background: "#0F1E3A", text: "#93C5FD", border: "#1E3A6E" },
+  IN_PROGRESS: { background: "#27272A", text: "#FAFAFA", border: "#3F3F46" },
+  COMPLETED: { background: "#06281E", text: "#6EE7B7", border: "#115E48" },
+  APPROVED: { background: "#06281E", text: "#6EE7B7", border: "#115E48" },
+  PAID: { background: "#06281E", text: "#6EE7B7", border: "#115E48" },
+  UNPAID: { background: "#2E1D07", text: "#FCD34D", border: "#66400F" },
+  CHANGES_REQUESTED: { background: "#2E1D07", text: "#FCD34D", border: "#66400F" },
+  CANCELLED: { background: "#2F1010", text: "#FCA5A5", border: "#6B2222" },
+  REJECTED: { background: "#2F1010", text: "#FCA5A5", border: "#6B2222" },
+  SUSPENDED: { background: "#2F1010", text: "#FCA5A5", border: "#6B2222" },
+  NO_SHOW: { background: "#222226", text: "#A1A1AA", border: "#3F3F46" },
 };
 
 export function getGenderBadgeTone(

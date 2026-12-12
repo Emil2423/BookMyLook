@@ -185,6 +185,7 @@
     "pendingApprovalBanner": "Təsdiq gözləyir — Salon tezliklə randevunuzu təsdiqləyəcək.",
     "confirmedBanner": "Təsdiqlənib — Bu kodu salon kassasında təqdim edin.",
     "itemizedServices": "Seçilmiş xidmətlər",
+    "dateTimeLabel": "Tarix və saat",
     "viewVoucher": "Vauçerə bax"
   },
   "bookings": {

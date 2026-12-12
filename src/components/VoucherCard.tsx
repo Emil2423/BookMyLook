@@ -1,9 +1,10 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Divider, Surface, Text, useTheme } from "react-native-paper";
+import { Divider, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { usePreferencesStore } from "@/store/preferencesStore";
+import { fontFamilies } from "@/theme/tokens";
 import type { Appointment } from "@/types/models";
 import { formatDateTime, formatDuration, formatPrice } from "@/utils/format";
 import { StatusChip } from "./StatusChip";
@@ -16,11 +17,10 @@ export function VoucherCard({ appointment }: VoucherCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const locale = usePreferencesStore((s) => s.locale);
-
   const paymentStatus = appointment.payment?.status ?? "UNPAID";
 
   return (
-    <Surface
+    <View
       style={[
         styles.card,
         {
@@ -28,141 +28,159 @@ export function VoucherCard({ appointment }: VoucherCardProps) {
           borderColor: theme.colors.outlineVariant,
         },
       ]}
-      elevation={2}
     >
-      <View style={[styles.headerBand, { backgroundColor: theme.colors.primary }]}>
-        <Text variant="labelSmall" style={styles.headerLabel}>
-          {t("booking.confirmationCode").toUpperCase()}
-        </Text>
+      <View style={styles.headerBand}>
+        <View style={styles.headerTopRow}>
+          <Text variant="labelSmall" style={styles.headerEyebrow}>
+            {t("booking.confirmationCode").toUpperCase()}
+          </Text>
+          <StatusChip status={appointment.status} domain="appointment" />
+        </View>
         <Text variant="headlineMedium" style={styles.code}>
           {appointment.confirmation_code}
+        </Text>
+        <Text variant="bodySmall" style={styles.headerSub}>
+          {appointment.salon_name}
+          {appointment.salon_address ? ` · ${appointment.salon_address}` : ""}
         </Text>
       </View>
 
       <View style={styles.body}>
         <View style={styles.badges}>
-          <StatusChip status={appointment.status} domain="appointment" />
           <StatusChip status={paymentStatus} domain="payment" />
         </View>
 
-        <Surface
-          style={[styles.banner, { backgroundColor: theme.colors.surfaceVariant }]}
-          elevation={0}
-        >
+        <View style={[styles.banner, { backgroundColor: theme.colors.surfaceVariant }]}>
           <MaterialCommunityIcons
-            name={appointment.status === "PENDING" ? "clock-check-outline" : "check-decagram"}
+            name={appointment.status === "PENDING" ? "clock-outline" : "check-circle-outline"}
             size={18}
-            color={theme.colors.primary}
+            color={theme.colors.onSurface}
           />
-          <Text variant="bodySmall" style={styles.bannerText}>
+          <Text variant="bodySmall" style={[styles.bannerText, { color: theme.colors.onSurface }]}>
             {appointment.status === "PENDING"
               ? t("booking.pendingApprovalBanner")
               : t("booking.confirmedBanner")}
           </Text>
-        </Surface>
+        </View>
 
         <View style={styles.meta}>
-          <View style={styles.iconLine}>
-            <MaterialCommunityIcons name="storefront-outline" size={16} color={theme.colors.primary} />
-            <Text variant="titleMedium" style={styles.bold}>
-              {appointment.salon_name}
+          <View style={styles.metaField}>
+            <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t("booking.dateTimeLabel").toUpperCase()}
             </Text>
-          </View>
-          {appointment.salon_address ? (
-            <View style={styles.iconLine}>
-              <MaterialCommunityIcons
-                name="map-marker-outline"
-                size={16}
-                color={theme.colors.onSurfaceVariant}
-              />
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {appointment.salon_address}
-              </Text>
-            </View>
-          ) : null}
-          <View style={styles.iconLine}>
-            <MaterialCommunityIcons
-              name="calendar-clock"
-              size={16}
-              color={theme.colors.onSurfaceVariant}
-            />
-            <Text variant="bodyMedium">
+            <Text variant="titleSmall" style={[styles.semi, { color: theme.colors.onSurface }]}>
               {formatDateTime(appointment.start_datetime, locale)} ·{" "}
               {formatDuration(appointment.total_duration_minutes, locale)}
             </Text>
           </View>
+
           {appointment.staff_name ? (
-            <View style={styles.iconLine}>
-              <MaterialCommunityIcons
-                name="account-tie-outline"
-                size={16}
-                color={theme.colors.onSurfaceVariant}
-              />
-              <Text variant="bodySmall">
-                {t("salon.specialists")}: {appointment.staff_name}
+            <View style={styles.metaField}>
+              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t("salon.specialists").toUpperCase()}
+              </Text>
+              <Text variant="titleSmall" style={[styles.semi, { color: theme.colors.onSurface }]}>
+                {appointment.staff_name}
               </Text>
             </View>
           ) : null}
         </View>
 
-        <Divider style={styles.divider} />
+        <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />
 
-        <Text variant="titleSmall" style={styles.bold}>
-          {t("booking.itemizedServices")}
-        </Text>
-        {appointment.services.map((item) => (
-          <View key={item.id} style={styles.itemRow}>
-            <Text variant="bodyMedium" style={styles.serviceName}>
-              {item.service_name ?? `Service #${item.service_id}`}
-            </Text>
-            <Text variant="bodyMedium" style={styles.bold}>
-              {formatPrice(item.price_at_booking)}
-            </Text>
-          </View>
-        ))}
+        <View style={styles.servicesBlock}>
+          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            {t("booking.itemizedServices").toUpperCase()}
+          </Text>
+          {appointment.services.map((item) => (
+            <View key={item.id} style={styles.itemRow}>
+              <Text variant="bodyMedium" style={[styles.serviceName, { color: theme.colors.onSurface }]}>
+                {item.service_name ?? `Service #${item.service_id}`}
+              </Text>
+              <Text variant="bodyMedium" style={[styles.semi, { color: theme.colors.onSurface }]}>
+                {formatPrice(item.price_at_booking)}
+              </Text>
+            </View>
+          ))}
+        </View>
 
-        <Divider style={styles.divider} />
+        <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />
 
         <View style={styles.itemRow}>
-          <Text variant="titleMedium" style={styles.bold}>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
             {t("booking.estimatedTotal")}
           </Text>
-          <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.primary }]}>
+          <Text variant="headlineSmall" style={[styles.total, { color: theme.colors.onSurface }]}>
             {formatPrice(appointment.estimated_total_price)}
           </Text>
         </View>
 
-        <View style={[styles.payNoteBox, { backgroundColor: theme.colors.secondaryContainer }]}>
+        <View
+          style={[
+            styles.payNoteBox,
+            {
+              backgroundColor: theme.colors.surfaceVariant,
+              borderColor: theme.colors.outlineVariant,
+            },
+          ]}
+        >
           <MaterialCommunityIcons
             name="cash-multiple"
             size={16}
-            color={theme.colors.onSecondaryContainer}
+            color={theme.colors.onSurfaceVariant}
           />
           <Text
             variant="bodySmall"
-            style={[styles.payNoteText, { color: theme.colors.onSecondaryContainer }]}
+            style={[styles.payNoteText, { color: theme.colors.onSurfaceVariant }]}
           >
             {t("common.payAtSalonNotice")}
           </Text>
         </View>
       </View>
-    </Surface>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 20, borderWidth: 1 },
+  card: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
   headerBand: {
+    backgroundColor: "#0F0F10",
     paddingHorizontal: 20,
     paddingVertical: 18,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    gap: 4,
+    gap: 6,
   },
-  headerLabel: { color: "rgba(255,255,255,0.8)", letterSpacing: 1.2, fontWeight: "700" },
-  code: { color: "#FFFFFF", fontWeight: "800", letterSpacing: 1.5 },
-  body: { padding: 20, gap: 12 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  headerTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  headerEyebrow: {
+    color: "#A1A1AA",
+    letterSpacing: 1,
+    fontFamily: fontFamilies.semiBold,
+  },
+  code: {
+    color: "#FFFFFF",
+    fontFamily: fontFamilies.bold,
+    letterSpacing: 1.2,
+  },
+  headerSub: {
+    color: "#D4D4D8",
+  },
+  body: {
+    padding: 20,
+    gap: 14,
+  },
+  badges: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
   banner: {
     flexDirection: "row",
     alignItems: "center",
@@ -170,19 +188,42 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
   },
-  bannerText: { flex: 1 },
-  meta: { gap: 6 },
-  iconLine: { flexDirection: "row", alignItems: "center", gap: 8 },
-  bold: { fontWeight: "700" },
-  divider: { marginVertical: 4 },
-  itemRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  serviceName: { flex: 1 },
+  bannerText: {
+    flex: 1,
+  },
+  meta: {
+    gap: 10,
+  },
+  metaField: {
+    gap: 2,
+  },
+  servicesBlock: {
+    gap: 8,
+  },
+  semi: {
+    fontFamily: fontFamilies.semiBold,
+  },
+  total: {
+    fontFamily: fontFamilies.bold,
+  },
+  itemRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  serviceName: {
+    flex: 1,
+  },
   payNoteBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    padding: 10,
+    padding: 12,
     borderRadius: 12,
+    borderWidth: 1,
   },
-  payNoteText: { flex: 1, fontWeight: "600" },
+  payNoteText: {
+    flex: 1,
+  },
 });

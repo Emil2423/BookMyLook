@@ -3,7 +3,6 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { BarChart } from "react-native-gifted-charts";
 import {
   ActivityIndicator,
-  Card,
   SegmentedButtons,
   Surface,
   Text,
@@ -16,6 +15,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { MetricTile } from "@/components/MetricTile";
 import { SectionHeader } from "@/components/SectionHeader";
+import { fontFamilies } from "@/theme/tokens";
 import { toNumber } from "@/utils/booking";
 import { formatPrice } from "@/utils/format";
 import { useActiveOwnerSalon, useOwnerAnalyticsQuery } from "./useOwner";
@@ -47,7 +47,7 @@ export function OwnerAnalyticsScreen() {
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={styles.container}
     >
-      <Text variant="headlineSmall" style={styles.bold}>
+      <Text variant="headlineMedium" style={[styles.heading, { color: theme.colors.onSurface }]}>
         {t("owner.analyticsTitle")}
       </Text>
 
@@ -77,7 +77,7 @@ export function OwnerAnalyticsScreen() {
         <>
           <View style={styles.kpiRow}>
             <MetricTile
-              icon="cash-multiple"
+              icon="trending-up"
               label={t("owner.totalRevenue")}
               value={formatPrice(data.total_revenue)}
               tone="primary"
@@ -104,71 +104,78 @@ export function OwnerAnalyticsScreen() {
             />
           </View>
 
-          <Card style={[styles.chartCard, { borderColor: theme.colors.outlineVariant }]}>
-            <Card.Content style={styles.chartBody}>
-              <SectionHeader title={t("owner.totalRevenue")} />
-              <BarChart
-                data={revenueBars}
-                barWidth={32}
-                noOfSections={4}
-                isAnimated={false}
-                yAxisTextStyle={{ color: theme.colors.onSurfaceVariant }}
-                xAxisLabelTextStyle={{ color: theme.colors.onSurfaceVariant }}
-              />
-            </Card.Content>
-          </Card>
+          <Surface
+            style={[
+              styles.chartCard,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+            ]}
+            elevation={0}
+          >
+            <SectionHeader title={t("owner.totalRevenue")} />
+            <BarChart
+              data={revenueBars}
+              barWidth={30}
+              barBorderRadius={6}
+              noOfSections={4}
+              isAnimated={false}
+              rulesColor={theme.colors.outlineVariant}
+              yAxisColor={theme.colors.outlineVariant}
+              xAxisColor={theme.colors.outlineVariant}
+              yAxisTextStyle={{ color: theme.colors.onSurfaceVariant }}
+              xAxisLabelTextStyle={{ color: theme.colors.onSurfaceVariant }}
+            />
+          </Surface>
 
-          <Card style={[styles.chartCard, { borderColor: theme.colors.outlineVariant }]}>
-            <Card.Content style={styles.chartBody}>
-              <SectionHeader title={t("owner.peakHours")} />
-              <BarChart
-                data={peakHourBars}
-                barWidth={28}
-                noOfSections={4}
-                isAnimated={false}
-                yAxisTextStyle={{ color: theme.colors.onSurfaceVariant }}
-                xAxisLabelTextStyle={{ color: theme.colors.onSurfaceVariant }}
-              />
-            </Card.Content>
-          </Card>
+          <Surface
+            style={[
+              styles.chartCard,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+            ]}
+            elevation={0}
+          >
+            <SectionHeader title={t("owner.peakHours")} />
+            <BarChart
+              data={peakHourBars}
+              barWidth={26}
+              barBorderRadius={6}
+              noOfSections={4}
+              isAnimated={false}
+              rulesColor={theme.colors.outlineVariant}
+              yAxisColor={theme.colors.outlineVariant}
+              xAxisColor={theme.colors.outlineVariant}
+              yAxisTextStyle={{ color: theme.colors.onSurfaceVariant }}
+              xAxisLabelTextStyle={{ color: theme.colors.onSurfaceVariant }}
+            />
+          </Surface>
 
           <Surface
             style={[
               styles.leaderboard,
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
             ]}
-            elevation={1}
+            elevation={0}
           >
             <SectionHeader title={t("owner.topStaff")} />
             {data.top_staff.map((row, idx) => (
               <View
                 key={row.staff_id}
-                style={styles.leaderRow}
+                style={[
+                  styles.leaderRow,
+                  idx < data.top_staff.length - 1
+                    ? { borderBottomWidth: 1, borderBottomColor: theme.colors.outlineVariant }
+                    : null,
+                ]}
                 testID={`top-staff-${row.staff_id}`}
               >
-                <View
-                  style={[
-                    styles.rankBadge,
-                    {
-                      backgroundColor:
-                        idx === 0 ? theme.colors.secondaryContainer : theme.colors.surfaceVariant,
-                    },
-                  ]}
+                <Text
+                  variant="labelLarge"
+                  style={[styles.rankNum, { color: theme.colors.onSurfaceVariant }]}
                 >
-                  <Text
-                    variant="labelMedium"
-                    style={{
-                      fontWeight: "800",
-                      color:
-                        idx === 0 ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant,
-                    }}
-                  >
-                    #{idx + 1}
-                  </Text>
-                </View>
+                  #{idx + 1}
+                </Text>
                 <AvatarBadge name={row.full_name} size={36} tone="primary" />
                 <View style={styles.flex}>
-                  <Text variant="titleSmall" style={styles.bold}>
+                  <Text variant="titleSmall" style={styles.semi}>
                     {row.full_name}
                   </Text>
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -176,7 +183,7 @@ export function OwnerAnalyticsScreen() {
                     {toNumber(row.avg_rating).toFixed(1)}
                   </Text>
                 </View>
-                <Text variant="titleSmall" style={[styles.bold, { color: theme.colors.primary }]}>
+                <Text variant="titleSmall" style={[styles.semi, { color: theme.colors.onSurface }]}>
                   {formatPrice(row.revenue)}
                 </Text>
               </View>
@@ -190,19 +197,19 @@ export function OwnerAnalyticsScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 32 },
-  bold: { fontWeight: "800" },
+  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.4 },
+  semi: { fontFamily: fontFamilies.semiBold },
   loader: { marginTop: 40 },
   kpiRow: { flexDirection: "row", gap: 10 },
-  chartCard: { borderRadius: 18, borderWidth: 1 },
-  chartBody: { gap: 12 },
-  leaderboard: { padding: 16, borderRadius: 18, borderWidth: 1, gap: 12 },
-  leaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
-  rankBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  chartCard: { padding: 16, borderRadius: 14, borderWidth: 1, gap: 12 },
+  leaderboard: { padding: 16, borderRadius: 14, borderWidth: 1, gap: 10 },
+  leaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 10,
   },
+  rankNum: { width: 24, fontFamily: fontFamilies.semiBold },
   flex: { flex: 1 },
 });

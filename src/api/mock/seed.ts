@@ -163,8 +163,8 @@ export function buildSeedDb(): MockDbState {
       phone: "+994124930101",
       email: "hello@nizamigent.az",
       tax_id: "1401122331",
-      registration_certificate_url: "https://picsum.photos/seed/cert1/600/400",
-      cover_photo_url: "https://picsum.photos/seed/barber1/800/500",
+      registration_certificate_url: "local://nizami-barber",
+      cover_photo_url: "local://nizami-barber",
       status: "APPROVED",
       admin_note: null,
       reviewed_at: nowIso,
@@ -186,8 +186,8 @@ export function buildSeedDb(): MockDbState {
       phone: "+994125640202",
       email: "care@silkbaku.az",
       tax_id: "1402233442",
-      registration_certificate_url: "https://picsum.photos/seed/cert2/600/400",
-      cover_photo_url: "https://picsum.photos/seed/salon2/800/500",
+      registration_certificate_url: "local://ganjlik-beauty",
+      cover_photo_url: "local://ganjlik-beauty",
       status: "APPROVED",
       admin_note: null,
       reviewed_at: nowIso,
@@ -209,8 +209,8 @@ export function buildSeedDb(): MockDbState {
       phone: "+994124040303",
       email: "concierge@portbakuatelier.az",
       tax_id: "1403344553",
-      registration_certificate_url: "https://picsum.photos/seed/cert3/600/400",
-      cover_photo_url: "https://picsum.photos/seed/atelier3/800/500",
+      registration_certificate_url: "local://port-baku-atelier",
+      cover_photo_url: "local://port-baku-atelier",
       status: "APPROVED",
       admin_note: null,
       reviewed_at: nowIso,
@@ -232,8 +232,8 @@ export function buildSeedDb(): MockDbState {
       phone: "+994124320404",
       email: "book@yasamalcuts.az",
       tax_id: "1404455664",
-      registration_certificate_url: "https://picsum.photos/seed/cert4/600/400",
-      cover_photo_url: "https://picsum.photos/seed/urban4/800/500",
+      registration_certificate_url: "local://yasamal-cuts",
+      cover_photo_url: "local://yasamal-cuts",
       status: "APPROVED",
       admin_note: null,
       reviewed_at: nowIso,
@@ -255,8 +255,8 @@ export function buildSeedDb(): MockDbState {
       phone: "+994124920505",
       email: "info@heritagespa.az",
       tax_id: "1405566775",
-      registration_certificate_url: "https://picsum.photos/seed/cert5/600/400",
-      cover_photo_url: "https://picsum.photos/seed/spa5/800/500",
+      registration_certificate_url: "local://heritage-spa",
+      cover_photo_url: "local://heritage-spa",
       status: "PENDING",
       admin_note: null,
       reviewed_at: null,
@@ -282,10 +282,10 @@ export function buildSeedDb(): MockDbState {
   }
 
   const salonPhotos: SalonPhoto[] = [
-    { id: 1, salon_id: 1, image_url: "https://picsum.photos/seed/barber1a/800/500", uploaded_at: nowIso },
-    { id: 2, salon_id: 1, image_url: "https://picsum.photos/seed/barber1b/800/500", uploaded_at: nowIso },
-    { id: 3, salon_id: 2, image_url: "https://picsum.photos/seed/salon2a/800/500", uploaded_at: nowIso },
-    { id: 4, salon_id: 3, image_url: "https://picsum.photos/seed/atelier3a/800/500", uploaded_at: nowIso },
+    { id: 1, salon_id: 1, image_url: "local://nizami-barber", uploaded_at: nowIso },
+    { id: 2, salon_id: 1, image_url: "local://login-editorial", uploaded_at: nowIso },
+    { id: 3, salon_id: 2, image_url: "local://ganjlik-beauty", uploaded_at: nowIso },
+    { id: 4, salon_id: 3, image_url: "local://port-baku-atelier", uploaded_at: nowIso },
   ];
 
   const services: Service[] = [
@@ -431,13 +431,13 @@ export function buildSeedDb(): MockDbState {
     {
       id: 1,
       staff_id: 1,
-      image_url: "https://picsum.photos/seed/fade1/600/600",
+      image_url: "local://nizami-barber",
       caption: "Low taper fade + sculpted beard",
     },
     {
       id: 2,
       staff_id: 3,
-      image_url: "https://picsum.photos/seed/balayage1/600/600",
+      image_url: "local://ganjlik-beauty",
       caption: "Caramel balayage & gloss finish",
     },
   ];
@@ -646,7 +646,7 @@ export function buildSeedDb(): MockDbState {
   ];
 
   const reviewPhotos: ReviewPhoto[] = [
-    { id: 1, review_id: 1, image_url: "https://picsum.photos/seed/review1/600/400" },
+    { id: 1, review_id: 1, image_url: "local://nizami-barber" },
   ];
 
   const reviews: Review[] = [

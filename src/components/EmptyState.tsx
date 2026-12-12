@@ -2,6 +2,7 @@ import React, { type ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button, Text, useTheme } from "react-native-paper";
+import { fontFamilies } from "@/theme/tokens";
 
 interface EmptyStateProps {
   title: string;
@@ -21,10 +22,18 @@ export function EmptyState({
   const theme = useTheme();
   return (
     <View style={styles.container}>
-      <View style={[styles.badge, { backgroundColor: theme.colors.surfaceVariant }]}>
-        <MaterialCommunityIcons name={icon} size={28} color={theme.colors.primary} />
+      <View
+        style={[
+          styles.badge,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.outlineVariant,
+          },
+        ]}
+      >
+        <MaterialCommunityIcons name={icon} size={24} color={theme.colors.onSurface} />
       </View>
-      <Text variant="titleMedium" style={styles.title}>
+      <Text variant="titleMedium" style={[styles.title, { color: theme.colors.onSurface }]}>
         {title}
       </Text>
       {subtitle ? (
@@ -47,14 +56,15 @@ export function EmptyState({
 const styles = StyleSheet.create({
   container: { alignItems: "center", justifyContent: "center", padding: 32, gap: 10 },
   badge: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
   },
-  title: { fontWeight: "700", textAlign: "center" },
+  title: { fontFamily: fontFamilies.semiBold, textAlign: "center" },
   subtitle: { textAlign: "center" },
-  btn: { marginTop: 8 },
+  btn: { marginTop: 8, borderRadius: 12 },
 });

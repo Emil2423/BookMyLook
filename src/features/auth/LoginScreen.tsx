@@ -1,14 +1,16 @@
 import React, { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Button, Chip, HelperText, Surface, Text, TextInput, useTheme } from "react-native-paper";
+import { Button, HelperText, Text, TextInput, useTheme } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
+import { LOGIN_EDITORIAL_IMAGE } from "@/assets/salonImages";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { usePreferencesStore } from "@/store/preferencesStore";
+import { fontFamilies } from "@/theme/tokens";
 import type { UserRole } from "@/types/enums";
 import { roleHomeRoute } from "@/utils/role";
 import { loginSchema, type LoginFormValues } from "./schemas";
@@ -60,53 +62,55 @@ export function LoginScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.topActions}>
-          <Button
-            compact
-            icon="translate"
-            mode="outlined"
-            onPress={() => void setLocale(locale === "en" ? "az" : "en")}
-            testID="login-locale-toggle"
-          >
-            {locale.toUpperCase()}
-          </Button>
-          <Button
-            compact
-            icon={isDark ? "weather-sunny" : "moon-waning-crescent"}
-            mode="outlined"
-            onPress={() => void toggleTheme()}
-            testID="login-theme-toggle"
-          >
-            {isDark ? t("profile.lightMode") : t("profile.darkMode")}
-          </Button>
-        </View>
-
-        <View style={styles.brandHero}>
-          <View style={[styles.logoBox, { backgroundColor: theme.colors.primary }]}>
-            <MaterialCommunityIcons name="scissors-cutting" size={26} color={theme.colors.onPrimary} />
-          </View>
-          <Text variant="headlineMedium" style={[styles.brandName, { color: theme.colors.primary }]}>
+        <View style={styles.topRow}>
+          <Text variant="titleLarge" style={[styles.wordmark, { color: theme.colors.onSurface }]}>
             {t("common.appName")}
           </Text>
-          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            Baku Salon Atelier & Booking
+          <View style={styles.topActions}>
+            <TouchableOpacity
+              onPress={() => void setLocale(locale === "en" ? "az" : "en")}
+              testID="login-locale-toggle"
+              activeOpacity={0.75}
+              style={[
+                styles.iconPill,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+              ]}
+            >
+              <Text variant="labelMedium" style={[styles.semi, { color: theme.colors.onSurface }]}>
+                {locale.toUpperCase()}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => void toggleTheme()}
+              testID="login-theme-toggle"
+              accessibilityLabel={isDark ? t("profile.lightMode") : t("profile.darkMode")}
+              activeOpacity={0.75}
+              style={[
+                styles.iconCircle,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={isDark ? "weather-sunny" : "moon-waning-crescent"}
+                size={16}
+                color={theme.colors.onSurface}
+              />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <Image source={LOGIN_EDITORIAL_IMAGE} style={styles.heroPhoto} resizeMode="cover" />
+
+        <View style={styles.headingBlock}>
+          <Text variant="headlineMedium" style={[styles.heading, { color: theme.colors.onSurface }]}>
+            {t("auth.loginTitle")}
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            {t("auth.loginSubtitle")}
           </Text>
         </View>
 
-        <Surface
-          style={[
-            styles.card,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-          ]}
-          elevation={2}
-        >
-          <Text variant="titleLarge" style={styles.subtitle}>
-            {t("auth.loginTitle")}
-          </Text>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 16 }}>
-            {t("auth.loginSubtitle")}
-          </Text>
-
+        <View style={styles.formBlock}>
           <Controller
             control={control}
             name="email"
@@ -119,13 +123,14 @@ export function LoginScreen() {
                 autoCapitalize="none"
                 keyboardType="email-address"
                 mode="outlined"
-                left={<TextInput.Icon icon="email-outline" />}
+                outlineStyle={styles.inputOutline}
+                style={{ backgroundColor: theme.colors.surface }}
                 testID="login-email"
                 error={Boolean(errors.email)}
               />
             )}
           />
-          <HelperText type="error" visible={Boolean(errors.email)}>
+          <HelperText type="error" visible={Boolean(errors.email)} style={styles.helper}>
             {errors.email?.message}
           </HelperText>
 
@@ -140,7 +145,8 @@ export function LoginScreen() {
                 onBlur={onBlur}
                 secureTextEntry={!showPassword}
                 mode="outlined"
-                left={<TextInput.Icon icon="lock-outline" />}
+                outlineStyle={styles.inputOutline}
+                style={{ backgroundColor: theme.colors.surface }}
                 right={
                   <TextInput.Icon
                     icon={showPassword ? "eye-off-outline" : "eye-outline"}
@@ -152,7 +158,7 @@ export function LoginScreen() {
               />
             )}
           />
-          <HelperText type="error" visible={Boolean(errors.password || apiErr)}>
+          <HelperText type="error" visible={Boolean(errors.password || apiErr)} style={styles.helper}>
             {errors.password?.message ?? apiErr}
           </HelperText>
 
@@ -170,36 +176,48 @@ export function LoginScreen() {
 
           <Button
             mode="text"
+            textColor={theme.colors.onSurface}
             onPress={() => router.push("/(auth)/register")}
             testID="go-to-register"
           >
             {t("auth.noAccount")}
           </Button>
+        </View>
 
-          {__DEV__ ? (
-            <View style={[styles.demoBox, { borderTopColor: theme.colors.outlineVariant }]}>
-              <Text variant="labelMedium" style={styles.demoHeading}>
-                {t("auth.demoAccounts")}
-              </Text>
-              <View style={styles.chipRow}>
-                {DEMO_ACCOUNTS.map((item) => (
-                  <Chip
-                    key={item.role}
-                    mode="outlined"
-                    icon="account-key-outline"
-                    testID={`demo-fill-${item.role}`}
-                    onPress={() => {
-                      setValue("email", item.email, { shouldValidate: true });
-                      setValue("password", "Password123!", { shouldValidate: true });
-                    }}
-                  >
+        {__DEV__ ? (
+          <View style={[styles.demoBox, { borderTopColor: theme.colors.outlineVariant }]}>
+            <Text
+              variant="labelSmall"
+              style={[styles.demoHeading, { color: theme.colors.onSurfaceVariant }]}
+            >
+              {t("auth.demoAccounts").toUpperCase()}
+            </Text>
+            <View style={styles.chipRow}>
+              {DEMO_ACCOUNTS.map((item) => (
+                <TouchableOpacity
+                  key={item.role}
+                  activeOpacity={0.78}
+                  testID={`demo-fill-${item.role}`}
+                  onPress={() => {
+                    setValue("email", item.email, { shouldValidate: true });
+                    setValue("password", "Password123!", { shouldValidate: true });
+                  }}
+                  style={[
+                    styles.demoPill,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.outlineVariant,
+                    },
+                  ]}
+                >
+                  <Text variant="labelMedium" style={{ color: theme.colors.onSurface }}>
                     {t(`enums.role.${item.role}`)}
-                  </Chip>
-                ))}
-              </View>
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
-          ) : null}
-        </Surface>
+          </View>
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -207,23 +225,42 @@ export function LoginScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: { flexGrow: 1, padding: 20, justifyContent: "center" },
-  topActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8, marginBottom: 16 },
-  brandHero: { alignItems: "center", gap: 6, marginBottom: 18 },
-  logoBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
+  container: { flexGrow: 1, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 28, gap: 16 },
+  topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  wordmark: { fontFamily: fontFamilies.bold, letterSpacing: -0.3 },
+  topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  iconPill: {
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 4,
   },
-  brandName: { fontWeight: "800", letterSpacing: 0.3 },
-  card: { padding: 22, borderRadius: 24, borderWidth: 1 },
-  subtitle: { fontWeight: "700", marginBottom: 4 },
-  submitBtn: { marginTop: 8, marginBottom: 8, borderRadius: 14 },
-  submitBtnContent: { paddingVertical: 4 },
-  demoBox: { marginTop: 16, paddingTop: 14, borderTopWidth: 1 },
-  demoHeading: { marginBottom: 8, fontWeight: "700" },
+  iconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroPhoto: { width: "100%", height: 136, borderRadius: 16 },
+  headingBlock: { gap: 4 },
+  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.5 },
+  formBlock: { gap: 2 },
+  inputOutline: { borderRadius: 12 },
+  helper: { marginBottom: 4 },
+  submitBtn: { marginTop: 6, marginBottom: 6, borderRadius: 12 },
+  submitBtnContent: { height: 48 },
+  semi: { fontFamily: fontFamilies.semiBold },
+  demoBox: { marginTop: 8, paddingTop: 16, borderTopWidth: 1, gap: 10 },
+  demoHeading: { fontFamily: fontFamilies.semiBold, letterSpacing: 0.6 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  demoPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
 });

@@ -3,7 +3,6 @@ import { FlatList, Image, StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
   Button,
-  Card,
   IconButton,
   Surface,
   Text,
@@ -12,10 +11,12 @@ import {
 } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
+import { resolveImageSource } from "@/assets/salonImages";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { useAuthStore } from "@/store/authStore";
+import { fontFamilies } from "@/theme/tokens";
 import type { LocalFileAsset } from "@/types/models";
 import { JoinSalonScreen } from "./JoinSalonScreen";
 import {
@@ -65,11 +66,17 @@ export function PortfolioScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Text variant="headlineSmall" style={styles.heading}>
+      <Text variant="headlineMedium" style={[styles.heading, { color: theme.colors.onSurface }]}>
         {t("tabs.staff.portfolio")}
       </Text>
 
-      <Surface style={styles.uploadCard} elevation={1}>
+      <Surface
+        style={[
+          styles.uploadCard,
+          { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+        ]}
+        elevation={0}
+      >
         <ImageUploadField
           label={t("staff.uploadPhoto")}
           assets={assets}
@@ -82,6 +89,7 @@ export function PortfolioScreen() {
           value={caption}
           onChangeText={setCaption}
           mode="outlined"
+          outlineStyle={{ borderRadius: 12 }}
           testID="portfolio-caption-input"
         />
         <Button
@@ -89,6 +97,7 @@ export function PortfolioScreen() {
           disabled={assets.length === 0 || uploadMutation.isPending}
           loading={uploadMutation.isPending}
           onPress={() => void handleUpload()}
+          style={{ borderRadius: 12 }}
           testID="upload-portfolio-btn"
         >
           {t("staff.uploadPhoto")}
@@ -106,21 +115,34 @@ export function PortfolioScreen() {
           onRefresh={() => void portfolioQuery.refetch()}
           refreshing={portfolioQuery.isRefetching}
           contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <Card style={styles.photoCard} testID={`portfolio-photo-${item.id}`}>
-              <Image source={{ uri: item.image_url }} style={styles.image} />
-              <Card.Content style={styles.photoRow}>
-                <Text variant="bodyMedium" style={styles.caption}>
-                  {item.caption ?? ""}
-                </Text>
-                <IconButton
-                  icon="delete-outline"
-                  onPress={() => deleteMutation.mutate(item.id)}
-                  testID={`delete-portfolio-${item.id}`}
-                />
-              </Card.Content>
-            </Card>
-          )}
+          renderItem={({ item }) => {
+            const imgSrc = resolveImageSource(item.image_url);
+            return (
+              <Surface
+                style={[
+                  styles.photoCard,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+                elevation={0}
+                testID={`portfolio-photo-${item.id}`}
+              >
+                {imgSrc ? <Image source={imgSrc} style={styles.image} resizeMode="cover" /> : null}
+                <View style={styles.photoRow}>
+                  <Text variant="bodyMedium" style={styles.caption}>
+                    {item.caption ?? ""}
+                  </Text>
+                  <IconButton
+                    icon="delete-outline"
+                    onPress={() => deleteMutation.mutate(item.id)}
+                    testID={`delete-portfolio-${item.id}`}
+                  />
+                </View>
+              </Surface>
+            );
+          }}
           ListEmptyComponent={<EmptyState title={t("staff.portfolioEmpty")} />}
         />
       )}
@@ -130,12 +152,17 @@ export function PortfolioScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  heading: { fontWeight: "700", marginBottom: 12 },
-  uploadCard: { padding: 14, borderRadius: 14, gap: 10, marginBottom: 12 },
+  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.4, marginBottom: 12 },
+  uploadCard: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 10, marginBottom: 12 },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 12 },
-  photoCard: { marginBottom: 10, borderRadius: 14 },
-  image: { width: "100%", height: 180, borderTopLeftRadius: 14, borderTopRightRadius: 14 },
-  photoRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  photoCard: {
+    marginBottom: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  image: { width: "100%", height: 180 },
+  photoRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12, paddingVertical: 6 },
   caption: { flex: 1 },
 });

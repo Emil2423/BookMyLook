@@ -33,7 +33,11 @@ export default function OwnerLayout() {
             headerShown: false,
             tabBarActiveTintColor: theme.colors.primary,
             tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
-            tabBarLabelStyle: { fontSize: 11, fontWeight: "700", lineHeight: 14 },
+            tabBarLabelStyle: {
+              fontSize: 11,
+              fontFamily: "PlusJakartaSans_600SemiBold",
+              lineHeight: 14,
+            },
             tabBarStyle: {
               backgroundColor: theme.colors.surface,
               borderTopColor: theme.colors.outlineVariant,

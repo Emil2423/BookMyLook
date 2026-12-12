@@ -3,21 +3,21 @@ import { FlatList, StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
   Button,
-  Card,
-  Chip,
   Dialog,
   Portal,
   SegmentedButtons,
+  Surface,
   Text,
   TextInput,
   useTheme,
 } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
+import { AvatarBadge } from "@/components/AvatarBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
-import { AvatarBadge } from "@/components/AvatarBadge";
 import { StatusChip } from "@/components/StatusChip";
+import { fontFamilies } from "@/theme/tokens";
 import type { Salon, User } from "@/types/models";
 import {
   useAdminSalonsQuery,
@@ -131,7 +131,7 @@ export function ModerationScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Text variant="headlineSmall" style={styles.bold}>
+      <Text variant="headlineMedium" style={[styles.bold, { color: theme.colors.onSurface }]}>
         {t("admin.moderationTitle")}
       </Text>
 
@@ -162,36 +162,60 @@ export function ModerationScreen() {
             keyExtractor={(item) => String(item.id)}
             contentContainerStyle={styles.list}
             renderItem={({ item }) => (
-              <Card style={styles.card} testID={`admin-mod-user-${item.id}`}>
-                <Card.Content style={styles.rowBetween}>
+              <Surface
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+                elevation={0}
+                testID={`admin-mod-user-${item.id}`}
+              >
+                <View style={styles.rowBetween}>
                   <AvatarBadge name={item.full_name} size={38} tone="neutral" />
                   <View style={styles.flex}>
-                    <Text variant="titleMedium" style={styles.bold}>
+                    <Text variant="titleMedium" style={styles.semi}>
                       {item.full_name}
                     </Text>
                     <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
                       {item.email}
                     </Text>
                     <View style={styles.chipRow}>
-                      <Chip compact>{t(`enums.role.${item.role}`)}</Chip>
-                      <Chip compact>
-                        {item.is_active ? t("owner.active") : t("enums.salonStatus.SUSPENDED")}
-                      </Chip>
+                      <View
+                        style={[
+                          styles.tagPill,
+                          {
+                            backgroundColor: theme.colors.surfaceVariant,
+                            borderColor: theme.colors.outlineVariant,
+                          },
+                        ]}
+                      >
+                        <Text variant="labelSmall" style={{ color: theme.colors.onSurface }}>
+                          {t(`enums.role.${item.role}`)}
+                        </Text>
+                      </View>
+                      <StatusChip
+                        status={item.is_active ? "APPROVED" : "SUSPENDED"}
+                        domain="salon"
+                      />
                     </View>
                   </View>
                   <Button
                     compact
                     mode="outlined"
-                    textColor={item.is_active ? theme.colors.error : undefined}
+                    textColor={item.is_active ? theme.colors.error : theme.colors.onSurface}
                     onPress={() =>
                       setTarget({ kind: "user", user: item, nextActive: !item.is_active })
                     }
+                    style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
                     testID={`moderate-user-${item.id}`}
                   >
                     {item.is_active ? t("admin.suspend") : t("admin.reactivate")}
                   </Button>
-                </Card.Content>
-              </Card>
+                </View>
+              </Surface>
             )}
             ListEmptyComponent={<EmptyState title={t("admin.emptyQueue")} />}
           />
@@ -206,10 +230,20 @@ export function ModerationScreen() {
           renderItem={({ item }) => {
             const suspended = item.status === "SUSPENDED";
             return (
-              <Card style={styles.card} testID={`admin-mod-salon-${item.id}`}>
-                <Card.Content style={styles.rowBetween}>
+              <Surface
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+                elevation={0}
+                testID={`admin-mod-salon-${item.id}`}
+              >
+                <View style={styles.rowBetween}>
                   <View style={styles.flex}>
-                    <Text variant="titleMedium" style={styles.bold}>
+                    <Text variant="titleMedium" style={styles.semi}>
                       {item.name}
                     </Text>
                     <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -226,6 +260,7 @@ export function ModerationScreen() {
                       onPress={() =>
                         setTarget({ kind: "salon", salon: item, nextStatus: "APPROVED" })
                       }
+                      style={styles.actionBtn}
                       testID={`reactivate-salon-${item.id}`}
                     >
                       {t("admin.reactivate")}
@@ -238,13 +273,14 @@ export function ModerationScreen() {
                       onPress={() =>
                         setTarget({ kind: "salon", salon: item, nextStatus: "SUSPENDED" })
                       }
+                      style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
                       testID={`suspend-salon-${item.id}`}
                     >
                       {t("admin.suspend")}
                     </Button>
                   )}
-                </Card.Content>
-              </Card>
+                </View>
+              </Surface>
             );
           }}
           ListEmptyComponent={<EmptyState title={t("admin.emptyQueue")} />}
@@ -276,13 +312,16 @@ export function ModerationScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  bold: { fontWeight: "700" },
+  bold: { fontFamily: fontFamilies.bold, letterSpacing: -0.4 },
+  semi: { fontFamily: fontFamilies.semiBold },
   tabs: { marginVertical: 10 },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 10 },
-  card: { borderRadius: 14, marginBottom: 8 },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  card: { padding: 14, borderRadius: 14, borderWidth: 1, marginBottom: 8 },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   flex: { flex: 1, gap: 4 },
-  chipRow: { flexDirection: "row", gap: 6, flexWrap: "wrap", marginTop: 2 },
+  chipRow: { flexDirection: "row", gap: 6, flexWrap: "wrap", marginTop: 2, alignItems: "center" },
+  tagPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
+  actionBtn: { borderRadius: 10 },
   dialogBody: { gap: 10 },
 });

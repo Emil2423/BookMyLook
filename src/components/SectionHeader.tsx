@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
+import { fontFamilies } from "@/theme/tokens";
 
 interface SectionHeaderProps {
   title: string;
@@ -14,7 +15,10 @@ export function SectionHeader({ title, subtitle, action }: SectionHeaderProps) {
   return (
     <View style={styles.row}>
       <View style={styles.textWrap}>
-        <Text variant="titleMedium" style={styles.title}>
+        <Text
+          variant="titleMedium"
+          style={[styles.title, { color: theme.colors.onSurface }]}
+        >
           {title}
         </Text>
         {subtitle ? (
@@ -40,6 +44,6 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {
-    fontWeight: "700",
+    fontFamily: fontFamilies.semiBold,
   },
 });

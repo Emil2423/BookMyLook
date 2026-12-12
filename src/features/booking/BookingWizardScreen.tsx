@@ -4,8 +4,6 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Button,
-  Card,
-  Chip,
   Divider,
   Surface,
   Text,
@@ -14,14 +12,15 @@ import {
 } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { normalizeApiError } from "@/api/errors";
 import { AvatarBadge } from "@/components/AvatarBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { ServiceRow } from "@/components/ServiceRow";
 import { StarRating } from "@/components/StarRating";
-import { normalizeApiError } from "@/api/errors";
 import { useSalonDetailQuery } from "@/features/salons/useSalons";
 import { useBookingDraftStore } from "@/store/bookingDraftStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
+import { fontFamilies } from "@/theme/tokens";
 import { formatDateTime, formatDuration, formatPrice, toDateKey } from "@/utils/format";
 import { useCreateAppointmentMutation, useSalonSlotsQuery } from "./useBooking";
 
@@ -135,67 +134,47 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <Surface
+      <View
         style={[
           styles.stepperBox,
           { backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.outlineVariant },
         ]}
-        elevation={1}
       >
-        <View style={styles.stepperTrack}>
-          {STEPS.map((s) => {
-            const done = step > s;
-            const active = step === s;
-            return (
-              <React.Fragment key={s}>
-                <View
-                  style={[
-                    styles.stepCircle,
-                    {
-                      backgroundColor:
-                        done || active ? theme.colors.primary : theme.colors.surfaceVariant,
-                    },
-                  ]}
-                >
-                  {done ? (
-                    <MaterialCommunityIcons name="check" size={14} color={theme.colors.onPrimary} />
-                  ) : (
-                    <Text
-                      variant="labelMedium"
-                      style={{
-                        color: active ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
-                        fontWeight: "700",
-                      }}
-                    >
-                      {s}
-                    </Text>
-                  )}
-                </View>
-                {s < 4 ? (
-                  <View
-                    style={[
-                      styles.stepLine,
-                      {
-                        backgroundColor:
-                          step > s ? theme.colors.primary : theme.colors.outlineVariant,
-                      },
-                    ]}
-                  />
-                ) : null}
-              </React.Fragment>
-            );
-          })}
+        <View style={styles.progressTrack}>
+          {STEPS.map((s) => (
+            <View
+              key={s}
+              style={[
+                styles.progressSegment,
+                {
+                  backgroundColor:
+                    step >= s ? theme.colors.primary : theme.colors.outlineVariant,
+                },
+              ]}
+            />
+          ))}
         </View>
-        <Text variant="titleMedium" style={styles.bold}>
+        <Text variant="labelSmall" style={[styles.eyebrow, { color: theme.colors.onSurfaceVariant }]}>
+          STEP {step} OF 4
+        </Text>
+        <Text variant="headlineSmall" style={[styles.bold, { color: theme.colors.onSurface }]}>
           {t(`booking.step${step}`)}
         </Text>
-      </Surface>
+      </View>
 
       <ScrollView contentContainerStyle={styles.body}>
         <ErrorBanner message={conflictAlert} />
 
         {step === 1 ? (
-          <View>
+          <View
+            style={[
+              styles.surfaceList,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.outlineVariant,
+              },
+            ]}
+          >
             {(salon?.services ?? []).map((svc) => (
               <ServiceRow
                 key={svc.id}
@@ -209,40 +188,37 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
 
         {step === 2 ? (
           <View style={styles.gap}>
-            <Card
-              style={[
-                styles.choiceCard,
-                {
-                  borderColor: anyStaffRequested ? theme.colors.primary : theme.colors.outlineVariant,
-                  backgroundColor: anyStaffRequested
-                    ? theme.colors.primaryContainer
-                    : theme.colors.surface,
-                },
-              ]}
+            <TouchableOpacity
+              activeOpacity={0.8}
               onPress={() => setAnyStaff(true)}
               testID="any-specialist-option"
+              style={[
+                styles.choiceRow,
+                {
+                  borderColor: anyStaffRequested ? theme.colors.primary : theme.colors.outlineVariant,
+                  borderWidth: anyStaffRequested ? 1.5 : 1,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
             >
-              <Card.Content style={styles.staffCardRow}>
-                <View style={[styles.anyIconBox, { backgroundColor: theme.colors.secondaryContainer }]}>
-                  <MaterialCommunityIcons
-                    name="auto-fix"
-                    size={22}
-                    color={theme.colors.onSecondaryContainer}
-                  />
-                </View>
-                <View style={styles.flex}>
-                  <Text variant="titleSmall" style={styles.bold}>
-                    {t("booking.anySpecialist")}
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {t("booking.anySpecialistHint")}
-                  </Text>
-                </View>
-              </Card.Content>
-            </Card>
+              <View style={[styles.anyIconBox, { backgroundColor: theme.colors.surfaceVariant }]}>
+                <MaterialCommunityIcons name="auto-fix" size={20} color={theme.colors.onSurface} />
+              </View>
+              <View style={styles.flex}>
+                <Text variant="titleSmall" style={[styles.semi, { color: theme.colors.onSurface }]}>
+                  {t("booking.anySpecialist")}
+                </Text>
+                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {t("booking.anySpecialistHint")}
+                </Text>
+              </View>
+            </TouchableOpacity>
 
-            <Text variant="titleSmall" style={styles.sectionTitle}>
-              {t("booking.qualifiedSpecialists")}
+            <Text
+              variant="labelSmall"
+              style={[styles.sectionTitle, { color: theme.colors.onSurfaceVariant }]}
+            >
+              {t("booking.qualifiedSpecialists").toUpperCase()}
             </Text>
 
             {qualifiedStaff.length === 0 ? (
@@ -253,33 +229,31 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
               qualifiedStaff.map((sp) => {
                 const isSelected = selectedStaffId === sp.id && !anyStaffRequested;
                 return (
-                  <Card
+                  <TouchableOpacity
                     key={sp.id}
-                    style={[
-                      styles.choiceCard,
-                      {
-                        borderColor: isSelected ? theme.colors.primary : theme.colors.outlineVariant,
-                        backgroundColor: isSelected
-                          ? theme.colors.primaryContainer
-                          : theme.colors.surface,
-                      },
-                    ]}
+                    activeOpacity={0.8}
                     onPress={() => selectStaff(sp)}
                     testID={`select-staff-${sp.id}`}
+                    style={[
+                      styles.choiceRow,
+                      {
+                        borderColor: isSelected ? theme.colors.primary : theme.colors.outlineVariant,
+                        borderWidth: isSelected ? 1.5 : 1,
+                        backgroundColor: theme.colors.surface,
+                      },
+                    ]}
                   >
-                    <Card.Content style={styles.staffCardRow}>
-                      <AvatarBadge name={sp.full_name} size={42} tone="secondary" />
-                      <View style={styles.flex}>
-                        <Text variant="titleSmall" style={styles.bold}>
-                          {sp.full_name}
-                        </Text>
-                        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                          {sp.specialization}
-                        </Text>
-                      </View>
-                      <StarRating rating={sp.avg_rating} />
-                    </Card.Content>
-                  </Card>
+                    <AvatarBadge name={sp.full_name} size={42} tone="primary" />
+                    <View style={styles.flex}>
+                      <Text variant="titleSmall" style={[styles.semi, { color: theme.colors.onSurface }]}>
+                        {sp.full_name}
+                      </Text>
+                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                        {sp.specialization}
+                      </Text>
+                    </View>
+                    <StarRating rating={sp.avg_rating} />
+                  </TouchableOpacity>
                 );
               })
             )}
@@ -288,11 +262,11 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
 
         {step === 3 ? (
           <View style={styles.gap}>
-            <Text variant="titleSmall" style={styles.bold}>
-              {t("booking.selectDate")}
+            <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t("booking.selectDate").toUpperCase()}
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.chipWrap}>
+              <View style={styles.dateRow}>
                 {dateChoices.map((dateStr) => {
                   const selected = selectedDate === dateStr;
                   const { weekday, day } = formatDateChipLabel(dateStr);
@@ -302,47 +276,39 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
                       onPress={() => setDate(dateStr)}
                       testID={`date-chip-${dateStr}`}
                       activeOpacity={0.85}
+                      style={[
+                        styles.dateTile,
+                        {
+                          backgroundColor: selected ? theme.colors.primary : theme.colors.surface,
+                          borderColor: selected ? theme.colors.primary : theme.colors.outlineVariant,
+                        },
+                      ]}
                     >
-                      <Surface
-                        style={[
-                          styles.dateTile,
-                          {
-                            backgroundColor: selected
-                              ? theme.colors.primary
-                              : theme.colors.surface,
-                            borderColor: selected
-                              ? theme.colors.primary
-                              : theme.colors.outlineVariant,
-                          },
-                        ]}
-                        elevation={0}
+                      <Text
+                        variant="labelSmall"
+                        style={{
+                          color: selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
+                        }}
                       >
-                        <Text
-                          variant="labelSmall"
-                          style={{
-                            color: selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
-                          }}
-                        >
-                          {weekday}
-                        </Text>
-                        <Text
-                          variant="titleMedium"
-                          style={{
-                            fontWeight: "800",
-                            color: selected ? theme.colors.onPrimary : theme.colors.onSurface,
-                          }}
-                        >
-                          {day || dateStr}
-                        </Text>
-                      </Surface>
+                        {weekday.toUpperCase()}
+                      </Text>
+                      <Text
+                        variant="titleMedium"
+                        style={{
+                          fontFamily: fontFamilies.bold,
+                          color: selected ? theme.colors.onPrimary : theme.colors.onSurface,
+                        }}
+                      >
+                        {day || dateStr}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
             </ScrollView>
 
-            <Text variant="titleSmall" style={styles.bold}>
-              {t("booking.availableSlots")}
+            <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
+              {t("booking.availableSlots").toUpperCase()}
             </Text>
 
             {slotsQuery.isLoading ? (
@@ -352,22 +318,35 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
                 {t("booking.noSlots")}
               </Text>
             ) : (
-              <View style={styles.chipWrap}>
+              <View style={styles.slotGrid}>
                 {(slotsQuery.data ?? [])
                   .filter((sl) => sl.available)
                   .map((slot) => {
                     const isPicked = selectedSlot?.start_datetime === slot.start_datetime;
                     return (
-                      <Chip
+                      <TouchableOpacity
                         key={slot.start_datetime}
-                        icon="clock-outline"
-                        selected={isPicked}
-                        mode={isPicked ? "flat" : "outlined"}
+                        activeOpacity={0.8}
                         onPress={() => setSlot(slot)}
                         testID={`slot-chip-${slot.start_time}`}
+                        style={[
+                          styles.slotPill,
+                          {
+                            backgroundColor: isPicked ? theme.colors.primary : theme.colors.surface,
+                            borderColor: isPicked ? theme.colors.primary : theme.colors.outlineVariant,
+                          },
+                        ]}
                       >
-                        {slot.start_time}
-                      </Chip>
+                        <Text
+                          variant="titleSmall"
+                          style={{
+                            fontFamily: fontFamilies.semiBold,
+                            color: isPicked ? theme.colors.onPrimary : theme.colors.onSurface,
+                          }}
+                        >
+                          {slot.start_time}
+                        </Text>
+                      </TouchableOpacity>
                     );
                   })}
               </View>
@@ -381,9 +360,9 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
               styles.reviewCard,
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
             ]}
-            elevation={1}
+            elevation={0}
           >
-            <Text variant="titleLarge" style={styles.bold}>
+            <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onSurface }]}>
               {salon?.name}
             </Text>
             {selectedSlot ? (
@@ -391,29 +370,29 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
                 <MaterialCommunityIcons
                   name="calendar-clock"
                   size={16}
-                  color={theme.colors.primary}
+                  color={theme.colors.onSurfaceVariant}
                 />
-                <Text variant="bodyMedium">
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
                   {formatDateTime(selectedSlot.start_datetime, locale)} ·{" "}
                   {formatDuration(totals.totalDurationMinutes, locale)}
                 </Text>
               </View>
             ) : null}
-            <Divider style={styles.divider} />
+            <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />
             {selectedServices.map((svc) => (
               <View key={svc.id} style={styles.staffRow}>
                 <Text variant="bodyMedium">{svc.name}</Text>
-                <Text variant="bodyMedium" style={styles.bold}>
+                <Text variant="bodyMedium" style={styles.semi}>
                   {formatPrice(svc.price)}
                 </Text>
               </View>
             ))}
-            <Divider style={styles.divider} />
+            <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />
             <View style={styles.staffRow}>
-              <Text variant="titleSmall" style={styles.bold}>
+              <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
                 {t("booking.estimatedTotal")}
               </Text>
-              <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.primary }]}>
+              <Text variant="headlineSmall" style={[styles.bold, { color: theme.colors.onSurface }]}>
                 {formatPrice(totals.estimatedTotalPrice)}
               </Text>
             </View>
@@ -424,18 +403,16 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
               onChangeText={setNote}
               multiline
               mode="outlined"
+              outlineStyle={styles.inputOutline}
               testID="booking-note-input"
             />
-            <View style={[styles.payHint, { backgroundColor: theme.colors.secondaryContainer }]}>
+            <View style={[styles.payHint, { backgroundColor: theme.colors.surfaceVariant }]}>
               <MaterialCommunityIcons
                 name="cash-multiple"
                 size={16}
-                color={theme.colors.onSecondaryContainer}
+                color={theme.colors.onSurfaceVariant}
               />
-              <Text
-                variant="bodySmall"
-                style={{ color: theme.colors.onSecondaryContainer, flex: 1 }}
-              >
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, flex: 1 }}>
                 {t("common.payAtSalonNotice")}
               </Text>
             </View>
@@ -453,6 +430,7 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
         <Button
           mode="outlined"
           onPress={() => (step === 1 ? router.back() : setStep((s) => (s - 1) as 1 | 2 | 3 | 4))}
+          style={[styles.footerBtn, { borderColor: theme.colors.outlineVariant }]}
         >
           {t("common.back")}
         </Button>
@@ -462,6 +440,7 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
             mode="contained"
             disabled={!canProceed}
             onPress={() => setStep((s) => (s + 1) as 1 | 2 | 3 | 4)}
+            style={styles.footerBtn}
             testID="wizard-next-step"
           >
             {t("common.next")}
@@ -469,10 +448,10 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
         ) : (
           <Button
             mode="contained"
-            icon="check-circle-outline"
             loading={createMutation.isPending}
             disabled={createMutation.isPending}
             onPress={() => void handleConfirm()}
+            style={styles.footerBtn}
             testID="booking-submit-btn"
           >
             {t("booking.confirmBooking")}
@@ -486,36 +465,55 @@ export function BookingWizardScreen({ salonId }: BookingWizardScreenProps) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   loader: { marginTop: 60 },
-  stepperBox: { padding: 16, gap: 10, borderBottomWidth: 1 },
-  stepperTrack: { flexDirection: "row", alignItems: "center" },
-  stepCircle: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  stepLine: { flex: 1, height: 2, marginHorizontal: 6 },
+  stepperBox: { paddingHorizontal: 16, paddingVertical: 14, gap: 6, borderBottomWidth: 1 },
+  progressTrack: { flexDirection: "row", gap: 6, marginBottom: 4 },
+  progressSegment: { flex: 1, height: 3, borderRadius: 2 },
+  eyebrow: { fontFamily: fontFamilies.semiBold, letterSpacing: 0.6 },
   body: { padding: 16, paddingBottom: 112 },
-  gap: { gap: 12 },
-  bold: { fontWeight: "700" },
-  sectionTitle: { marginTop: 6, fontWeight: "700" },
-  choiceCard: { borderRadius: 16, borderWidth: 1, marginBottom: 10 },
-  staffCardRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  surfaceList: { paddingHorizontal: 14, borderRadius: 16, borderWidth: 1 },
+  gap: { gap: 10 },
+  bold: { fontFamily: fontFamilies.bold },
+  semi: { fontFamily: fontFamilies.semiBold },
+  sectionTitle: { marginTop: 6, letterSpacing: 0.5 },
+  choiceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+  },
   anyIconBox: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   flex: { flex: 1 },
   staffRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   iconLine: { flexDirection: "row", alignItems: "center", gap: 8 },
-  chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  dateRow: { flexDirection: "row", gap: 8 },
   dateTile: {
-    width: 58,
+    width: 62,
     paddingVertical: 10,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: "center",
     gap: 2,
   },
-  reviewCard: { padding: 18, borderRadius: 18, borderWidth: 1, gap: 12 },
-  divider: { marginVertical: 2 },
-  payHint: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderRadius: 10 },
+  slotGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  slotPill: {
+    minWidth: "30%",
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  reviewCard: { padding: 18, borderRadius: 16, borderWidth: 1, gap: 12 },
+  inputOutline: { borderRadius: 12 },
+  payHint: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 10 },
   footer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    padding: 16,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderTopWidth: 1,
   },
+  footerBtn: { borderRadius: 12, minWidth: 116 },
 });

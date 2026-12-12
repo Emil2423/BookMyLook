@@ -1,18 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { Image, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { ActivityIndicator, Button, Card, Surface, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Button, Surface, Text, useTheme } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { normalizeApiError } from "@/api/errors";
+import { resolveImageSource } from "@/assets/salonImages";
 import { AvatarBadge } from "@/components/AvatarBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { GenderBadge } from "@/components/GenderBadge";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ServiceRow } from "@/components/ServiceRow";
 import { StarRating } from "@/components/StarRating";
-import { normalizeApiError } from "@/api/errors";
 import { useBookingDraftStore } from "@/store/bookingDraftStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
+import { brandColors, fontFamilies } from "@/theme/tokens";
 import type { StaffProfile } from "@/types/models";
 import { toNumber } from "@/utils/booking";
 import { formatDuration, formatPrice } from "@/utils/format";
@@ -80,52 +82,67 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
         {photos.length > 0 ? (
           <View style={styles.heroWrap}>
             <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-              {photos.map((p) => (
-                <Image
-                  key={p.id}
-                  source={{ uri: p.image_url }}
-                  style={[styles.hero, { width: Math.max(width, 320) }]}
-                />
-              ))}
+              {photos.map((p) => {
+                const src = resolveImageSource(p.image_url);
+                return src ? (
+                  <Image
+                    key={p.id}
+                    source={src}
+                    style={[styles.hero, { width: Math.max(width, 320) }]}
+                    resizeMode="cover"
+                  />
+                ) : null;
+              })}
             </ScrollView>
             {photos.length > 1 ? (
               <View style={styles.photoCounter}>
-                <MaterialCommunityIcons name="image-multiple-outline" size={14} color="#FFFFFF" />
                 <Text variant="labelSmall" style={styles.photoCounterText}>
-                  {photos.length}
+                  1 / {photos.length}
                 </Text>
               </View>
             ) : null}
           </View>
         ) : null}
 
-        <Surface
+        <View
           style={[
-            styles.cardSection,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+            styles.titleSection,
+            {
+              backgroundColor: theme.colors.surface,
+              borderBottomColor: theme.colors.outlineVariant,
+            },
           ]}
-          elevation={1}
         >
           <View style={styles.titleRow}>
-            <Text variant="headlineSmall" style={[styles.bold, styles.flex]}>
+            <Text variant="headlineSmall" style={[styles.heading, styles.flex, { color: theme.colors.onSurface }]}>
               {salon.name}
             </Text>
             <GenderBadge value={salon.gender_type} />
           </View>
 
           <View style={styles.ratingRow}>
+            <View
+              style={[
+                styles.liveDot,
+                { backgroundColor: theme.dark ? brandColors.successDark : brandColors.success },
+              ]}
+            />
             <StarRating rating={salon.avg_rating} />
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
               ({reviews.length} {t("salon.reviews").toLowerCase()})
             </Text>
           </View>
 
-          {salon.description ? <Text variant="bodyMedium">{salon.description}</Text> : null}
+          {salon.description ? (
+            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              {salon.description}
+            </Text>
+          ) : null}
 
           <View style={styles.infoLine}>
             <MaterialCommunityIcons
               name="map-marker-outline"
-              size={16}
+              size={15}
               color={theme.colors.onSurfaceVariant}
             />
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, flex: 1 }}>
@@ -135,7 +152,7 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
           <View style={styles.infoLine}>
             <MaterialCommunityIcons
               name="phone-outline"
-              size={16}
+              size={15}
               color={theme.colors.onSurfaceVariant}
             />
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -146,53 +163,26 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
           {salon.latitude && salon.longitude ? (
             <Button
               mode="outlined"
-              icon="map-marker"
+              icon="map-marker-outline"
               onPress={() =>
                 void openExternalMaps(toNumber(salon.latitude), toNumber(salon.longitude), salon.name)
               }
-              style={styles.mapBtn}
+              style={[styles.mapBtn, { borderColor: theme.colors.outlineVariant }]}
             >
               {t("common.openInMaps")}
             </Button>
           ) : null}
-        </Surface>
+        </View>
 
-        <Surface
+        <View
           style={[
-            styles.cardSection,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+            styles.blockSection,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.outlineVariant,
+            },
           ]}
-          elevation={1}
         >
-          <SectionHeader title={t("salon.operatingHours")} />
-          {(salon.operating_hours ?? []).map((oh) => {
-            const isToday = oh.day_of_week === todayDow;
-            return (
-              <View
-                key={oh.id}
-                style={[
-                  styles.hourRow,
-                  isToday ? [styles.todayRow, { backgroundColor: theme.colors.primaryContainer }] : null,
-                ]}
-              >
-                <Text
-                  variant="bodyMedium"
-                  style={isToday ? { fontWeight: "700", color: theme.colors.onPrimaryContainer } : undefined}
-                >
-                  {t(`common.days.${oh.day_of_week}`)}
-                </Text>
-                <Text
-                  variant="bodyMedium"
-                  style={isToday ? { fontWeight: "700", color: theme.colors.onPrimaryContainer } : undefined}
-                >
-                  {oh.is_closed ? t("common.closed") : `${oh.open_time} – ${oh.close_time}`}
-                </Text>
-              </View>
-            );
-          })}
-        </Surface>
-
-        <View style={styles.section}>
           <SectionHeader title={t("salon.services")} />
           {(salon.services ?? []).map((svc) => (
             <ServiceRow
@@ -208,29 +198,75 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
           <SectionHeader title={t("salon.specialists")} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {(salon.staff ?? []).map((sp) => (
-              <Card
+              <TouchableOpacity
                 key={sp.id}
-                style={[styles.staffCard, { borderColor: theme.colors.outlineVariant }]}
+                activeOpacity={0.8}
                 onPress={() => setPortfolioStaff(sp)}
                 testID={`staff-card-${sp.id}`}
+                style={[
+                  styles.staffTile,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
               >
-                <Card.Content style={styles.staffContent}>
-                  <AvatarBadge name={sp.full_name} size={42} tone="secondary" />
-                  <Text variant="titleSmall" style={styles.bold} numberOfLines={1}>
-                    {sp.full_name}
-                  </Text>
-                  <Text
-                    variant="bodySmall"
-                    numberOfLines={2}
-                    style={{ color: theme.colors.onSurfaceVariant }}
-                  >
-                    {sp.specialization}
-                  </Text>
-                  <StarRating rating={sp.avg_rating} />
-                </Card.Content>
-              </Card>
+                <AvatarBadge name={sp.full_name} size={42} tone="primary" />
+                <Text
+                  variant="titleSmall"
+                  style={[styles.semi, { color: theme.colors.onSurface }]}
+                  numberOfLines={1}
+                >
+                  {sp.full_name}
+                </Text>
+                <Text
+                  variant="bodySmall"
+                  numberOfLines={2}
+                  style={{ color: theme.colors.onSurfaceVariant }}
+                >
+                  {sp.specialization}
+                </Text>
+                <StarRating rating={sp.avg_rating} />
+              </TouchableOpacity>
             ))}
           </ScrollView>
+        </View>
+
+        <View
+          style={[
+            styles.blockSection,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.outlineVariant,
+            },
+          ]}
+        >
+          <SectionHeader title={t("salon.operatingHours")} />
+          {(salon.operating_hours ?? []).map((oh) => {
+            const isToday = oh.day_of_week === todayDow;
+            return (
+              <View
+                key={oh.id}
+                style={[
+                  styles.hourRow,
+                  isToday ? { backgroundColor: theme.colors.surfaceVariant, borderRadius: 8 } : null,
+                ]}
+              >
+                <Text
+                  variant="bodyMedium"
+                  style={isToday ? [styles.semi, { color: theme.colors.onSurface }] : undefined}
+                >
+                  {t(`common.days.${oh.day_of_week}`)}
+                </Text>
+                <Text
+                  variant="bodyMedium"
+                  style={isToday ? [styles.semi, { color: theme.colors.onSurface }] : undefined}
+                >
+                  {oh.is_closed ? t("common.closed") : `${oh.open_time} – ${oh.close_time}`}
+                </Text>
+              </View>
+            );
+          })}
         </View>
 
         <View style={styles.section}>
@@ -241,18 +277,20 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
             </Text>
           ) : (
             reviews.map((rev) => (
-              <Surface
+              <View
                 key={rev.id}
                 style={[
-                  styles.reviewCard,
-                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+                  styles.reviewRow,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
                 ]}
-                elevation={1}
               >
                 <View style={styles.reviewHeader}>
                   <View style={styles.reviewerRow}>
-                    <AvatarBadge name={rev.customer_name ?? "Customer"} size={32} tone="neutral" />
-                    <Text variant="labelLarge" style={styles.bold}>
+                    <AvatarBadge name={rev.customer_name ?? "Customer"} size={30} tone="neutral" />
+                    <Text variant="labelLarge" style={styles.semi}>
                       {rev.customer_name ?? "Customer"}
                     </Text>
                   </View>
@@ -261,12 +299,15 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
                 <Text variant="bodyMedium">{rev.comment}</Text>
                 {rev.photos.length > 0 ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.revPhotos}>
-                    {rev.photos.map((p) => (
-                      <Image key={p.id} source={{ uri: p.image_url }} style={styles.revImg} />
-                    ))}
+                    {rev.photos.map((p) => {
+                      const revSrc = resolveImageSource(p.image_url);
+                      return revSrc ? (
+                        <Image key={p.id} source={revSrc} style={styles.revImg} resizeMode="cover" />
+                      ) : null;
+                    })}
                   </ScrollView>
                 ) : null}
-              </Surface>
+              </View>
             ))
           )}
         </View>
@@ -278,10 +319,13 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
             styles.stickyBar,
             { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outlineVariant },
           ]}
-          elevation={4}
+          elevation={3}
         >
-          <View style={styles.stickyRow}>
-            <Text variant="labelLarge" style={[styles.bold, styles.flex]}>
+          <View style={styles.stickySummaryCol}>
+            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              {selectedServices.length} · {formatDuration(totals.totalDurationMinutes, locale)}
+            </Text>
+            <Text variant="titleLarge" style={[styles.heading, { color: theme.colors.onSurface }]}>
               {t("salon.selectedSummary", {
                 count: selectedServices.length,
                 duration: formatDuration(totals.totalDurationMinutes, locale),
@@ -291,8 +335,8 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
           </View>
           <Button
             mode="contained"
-            icon="calendar-arrow-right"
             onPress={() => router.push(`/(customer)/booking/${salon.id}`)}
+            style={styles.bookBtn}
             testID="salon-book-cta"
           >
             {t("salon.bookNow")}
@@ -309,41 +353,51 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   loader: { marginTop: 60 },
   padded: { padding: 16 },
-  scrollContent: { paddingBottom: 112, gap: 12 },
+  scrollContent: { paddingBottom: 112, gap: 14 },
   heroWrap: { position: "relative" },
-  hero: { height: 224 },
+  hero: { height: 248 },
   photoCounter: {
     position: "absolute",
     right: 12,
     bottom: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(20, 16, 22, 0.78)",
+    backgroundColor: "rgba(15, 15, 16, 0.78)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  photoCounterText: { color: "#FFFFFF", fontWeight: "700" },
-  cardSection: {
+  photoCounterText: { color: "#FFFFFF", fontFamily: fontFamilies.semiBold },
+  titleSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  blockSection: {
     marginHorizontal: 16,
     padding: 16,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
     gap: 8,
   },
   section: { paddingHorizontal: 16, gap: 10 },
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   flex: { flex: 1 },
+  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.3 },
+  semi: { fontFamily: fontFamilies.semiBold },
+  liveDot: { width: 7, height: 7, borderRadius: 3.5 },
   ratingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   infoLine: { flexDirection: "row", alignItems: "center", gap: 6 },
-  bold: { fontWeight: "700" },
-  mapBtn: { alignSelf: "flex-start", marginTop: 4 },
-  hourRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3, paddingHorizontal: 8 },
-  todayRow: { borderRadius: 8, paddingVertical: 5 },
-  staffCard: { width: 172, marginRight: 10, borderRadius: 16, borderWidth: 1 },
-  staffContent: { gap: 6 },
-  reviewCard: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 8, marginBottom: 4 },
+  mapBtn: { alignSelf: "flex-start", marginTop: 4, borderRadius: 10 },
+  hourRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 5, paddingHorizontal: 8 },
+  staffTile: {
+    width: 168,
+    marginRight: 10,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 6,
+  },
+  reviewRow: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8, marginBottom: 4 },
   reviewHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   reviewerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   revPhotos: { marginTop: 4 },
@@ -353,9 +407,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    padding: 14,
-    gap: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderTopWidth: 1,
   },
-  stickyRow: { flexDirection: "row", alignItems: "center" },
+  stickySummaryCol: { flex: 1, gap: 2 },
+  bookBtn: { borderRadius: 12 },
 });

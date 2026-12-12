@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import { getStatusBadgeTone } from "@/theme/tokens";
+import { fontFamilies, getStatusBadgeTone } from "@/theme/tokens";
 import type { AppointmentStatus, PaymentStatus, SalonStatus } from "@/types/enums";
 
 type StatusKind = AppointmentStatus | SalonStatus | PaymentStatus;
@@ -38,8 +38,8 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 9,
+    gap: 6,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
     borderWidth: 1,
@@ -50,6 +50,6 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   label: {
-    fontWeight: "700",
+    fontFamily: fontFamilies.semiBold,
   },
 });
