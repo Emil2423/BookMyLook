@@ -19,7 +19,7 @@
     "android": {
       "package": "az.bookmylook.app",
       "adaptiveIcon": {
-        "backgroundColor": "#6B2D5C"
+        "backgroundColor": "#0F0F10"
       },
       "permissions": [
         "ACCESS_COARSE_LOCATION",
@@ -46,7 +46,8 @@
         }
       ],
       "expo-notifications",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

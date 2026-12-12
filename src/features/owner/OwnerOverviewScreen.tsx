@@ -1,11 +1,9 @@
 import React from "react";
-import { Image, ScrollView, StyleSheet, View } from "react-native";
+import { Image, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Button,
-  Card,
-  Chip,
   IconButton,
   Surface,
   Text,
@@ -14,6 +12,7 @@ import {
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
+import { resolveImageSource } from "@/assets/salonImages";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { GenderBadge } from "@/components/GenderBadge";
@@ -21,6 +20,7 @@ import { NotificationsBell } from "@/components/NotificationsBell";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StatusChip } from "@/components/StatusChip";
 import { useNotificationsQuery } from "@/features/notifications/useNotifications";
+import { fontFamilies } from "@/theme/tokens";
 import { useActiveOwnerSalon } from "./useOwner";
 
 export function OwnerOverviewScreen() {
@@ -32,6 +32,7 @@ export function OwnerOverviewScreen() {
   const notificationsQuery = useNotificationsQuery();
 
   const unreadCount = (notificationsQuery.data ?? []).filter((n) => !n.is_read).length;
+  const coverSrc = resolveImageSource(activeSalon?.cover_photo_url);
 
   return (
     <ScrollView
@@ -39,13 +40,17 @@ export function OwnerOverviewScreen() {
       contentContainerStyle={styles.container}
     >
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>
+        <Text variant="headlineMedium" style={[styles.heading, { color: theme.colors.onSurface }]}>
           {t("tabs.owner.overview")}
         </Text>
         <View style={styles.headerActions}>
           <IconButton
             icon="cog-outline"
+            size={20}
+            iconColor={theme.colors.onSurface}
+            containerColor={theme.colors.surface}
             onPress={() => router.push("/(owner)/profile")}
+            style={[styles.cogBtn, { borderColor: theme.colors.outlineVariant }]}
             testID="owner-profile-btn"
             accessibilityLabel={t("profile.title")}
           />
@@ -69,7 +74,7 @@ export function OwnerOverviewScreen() {
             styles.emptyWrap,
             { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
           ]}
-          elevation={1}
+          elevation={0}
         >
           <EmptyState
             icon="store-plus-outline"
@@ -80,6 +85,7 @@ export function OwnerOverviewScreen() {
             mode="contained"
             icon="plus"
             onPress={() => router.push("/(owner)/salon-form")}
+            style={styles.btn}
             testID="register-salon-btn"
           >
             {t("owner.registerSalon")}
@@ -92,29 +98,57 @@ export function OwnerOverviewScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chipRow}
           >
-            {salons.map((salon) => (
-              <Chip
-                key={salon.id}
-                selected={activeSalon?.id === salon.id}
-                onPress={() => setSelectedSalonId(salon.id)}
-                testID={`owner-salon-chip-${salon.id}`}
-              >
-                {salon.name}
-              </Chip>
-            ))}
+            {salons.map((salon) => {
+              const selected = activeSalon?.id === salon.id;
+              return (
+                <TouchableOpacity
+                  key={salon.id}
+                  activeOpacity={0.8}
+                  onPress={() => setSelectedSalonId(salon.id)}
+                  testID={`owner-salon-chip-${salon.id}`}
+                  style={[
+                    styles.salonPill,
+                    selected
+                      ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+                      : {
+                          backgroundColor: theme.colors.surface,
+                          borderColor: theme.colors.outlineVariant,
+                        },
+                  ]}
+                >
+                  <Text
+                    variant="labelLarge"
+                    style={{
+                      color: selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
+                    }}
+                  >
+                    {salon.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
 
           {activeSalon ? (
-            <Card style={styles.card}>
-              {activeSalon.cover_photo_url ? (
-                <Image
-                  source={{ uri: activeSalon.cover_photo_url }}
-                  style={styles.coverBanner}
-                />
+            <Surface
+              style={[
+                styles.heroCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outlineVariant,
+                },
+              ]}
+              elevation={0}
+            >
+              {coverSrc ? (
+                <Image source={coverSrc} style={styles.coverBanner} resizeMode="cover" />
               ) : null}
-              <Card.Content style={styles.cardBody}>
+              <View style={styles.cardBody}>
                 <View style={styles.rowBetween}>
-                  <Text variant="titleLarge" style={styles.title}>
+                  <Text
+                    variant="titleLarge"
+                    style={[styles.semi, styles.flex, { color: theme.colors.onSurface }]}
+                  >
                     {activeSalon.name}
                   </Text>
                   <StatusChip status={activeSalon.status} domain="salon" />
@@ -123,9 +157,24 @@ export function OwnerOverviewScreen() {
                 <View style={styles.badgeRow}>
                   <GenderBadge value={activeSalon.gender_type} />
                   {activeSalon.invite_code ? (
-                    <Chip compact icon="key-outline">
-                      {activeSalon.invite_code}
-                    </Chip>
+                    <View
+                      style={[
+                        styles.codeBadge,
+                        {
+                          backgroundColor: theme.colors.surfaceVariant,
+                          borderColor: theme.colors.outlineVariant,
+                        },
+                      ]}
+                    >
+                      <MaterialCommunityIcons
+                        name="key-outline"
+                        size={13}
+                        color={theme.colors.onSurfaceVariant}
+                      />
+                      <Text variant="labelSmall" style={{ color: theme.colors.onSurface }}>
+                        {activeSalon.invite_code}
+                      </Text>
+                    </View>
                   ) : null}
                 </View>
 
@@ -135,7 +184,7 @@ export function OwnerOverviewScreen() {
                     size={15}
                     color={theme.colors.onSurfaceVariant}
                   />
-                  <Text variant="bodyMedium" style={styles.flex}>
+                  <Text variant="bodyMedium" style={[styles.flex, { color: theme.colors.onSurfaceVariant }]}>
                     {activeSalon.address}, {activeSalon.city}
                   </Text>
                 </View>
@@ -147,48 +196,46 @@ export function OwnerOverviewScreen() {
                 {(activeSalon.status === "CHANGES_REQUESTED" ||
                   activeSalon.status === "REJECTED") &&
                 activeSalon.admin_note ? (
-                  <Surface
+                  <View
                     style={[
                       styles.banner,
-                      { backgroundColor: theme.colors.errorContainer },
+                      {
+                        backgroundColor: theme.colors.errorContainer,
+                        borderColor: theme.colors.outlineVariant,
+                      },
                     ]}
-                    elevation={0}
                   >
                     <Text
                       variant="labelLarge"
-                      style={{ color: theme.colors.onErrorContainer, fontWeight: "700" }}
+                      style={[styles.semi, { color: theme.colors.onErrorContainer }]}
                     >
                       {t("owner.adminNoteLabel")}
                     </Text>
-                    <Text
-                      variant="bodyMedium"
-                      style={{ color: theme.colors.onErrorContainer }}
-                    >
+                    <Text variant="bodyMedium" style={{ color: theme.colors.onErrorContainer }}>
                       {activeSalon.admin_note}
                     </Text>
-                  </Surface>
+                  </View>
                 ) : null}
 
                 {isSuspended ? (
-                  <Surface
+                  <View
                     style={[
                       styles.banner,
-                      { backgroundColor: theme.colors.errorContainer },
+                      {
+                        backgroundColor: theme.colors.errorContainer,
+                        borderColor: theme.colors.outlineVariant,
+                      },
                     ]}
-                    elevation={0}
                   >
-                    <Text
-                      variant="bodyMedium"
-                      style={{ color: theme.colors.onErrorContainer }}
-                    >
+                    <Text variant="bodyMedium" style={{ color: theme.colors.onErrorContainer }}>
                       {t("owner.suspendedLockBanner")}
                     </Text>
-                  </Surface>
+                  </View>
                 ) : null}
 
                 <View style={styles.actions}>
                   <Button
-                    mode="contained"
+                    mode="outlined"
                     icon="pencil-outline"
                     disabled={isSuspended}
                     onPress={() =>
@@ -197,66 +244,54 @@ export function OwnerOverviewScreen() {
                         params: { salonId: String(activeSalon.id) },
                       })
                     }
+                    style={[styles.btn, { borderColor: theme.colors.outlineVariant }]}
                     testID="edit-salon-btn"
                   >
                     {t("owner.editSalon")}
                   </Button>
                   <Button
-                    mode="outlined"
+                    mode="contained"
                     icon="store-plus-outline"
                     onPress={() => router.push("/(owner)/salon-form")}
+                    style={styles.btn}
                     testID="register-another-salon-btn"
                   >
                     {t("owner.registerSalon")}
                   </Button>
                 </View>
-              </Card.Content>
-            </Card>
+              </View>
+            </Surface>
           ) : null}
 
-          <Surface
-            style={[
-              styles.shortcutsCard,
-              { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-            ]}
-            elevation={1}
-          >
+          <View style={styles.shortcutsBlock}>
             <SectionHeader title={t("owner.quickActions")} />
             <View style={styles.shortcutsGrid}>
-              <Button
-                mode="contained-tonal"
-                icon="calendar-month-outline"
-                style={styles.shortcutBtn}
-                onPress={() => router.push("/(owner)/calendar")}
-              >
-                {t("tabs.owner.calendar")}
-              </Button>
-              <Button
-                mode="contained-tonal"
-                icon="scissors-cutting"
-                style={styles.shortcutBtn}
-                onPress={() => router.push("/(owner)/services")}
-              >
-                {t("tabs.owner.services")}
-              </Button>
-              <Button
-                mode="contained-tonal"
-                icon="account-group-outline"
-                style={styles.shortcutBtn}
-                onPress={() => router.push("/(owner)/staff")}
-              >
-                {t("tabs.owner.staff")}
-              </Button>
-              <Button
-                mode="contained-tonal"
-                icon="chart-bar"
-                style={styles.shortcutBtn}
-                onPress={() => router.push("/(owner)/analytics")}
-              >
-                {t("tabs.owner.analytics")}
-              </Button>
+              {[
+                { label: t("tabs.owner.calendar"), icon: "calendar-month-outline" as const, route: "/(owner)/calendar" },
+                { label: t("tabs.owner.services"), icon: "scissors-cutting" as const, route: "/(owner)/services" },
+                { label: t("tabs.owner.staff"), icon: "account-group-outline" as const, route: "/(owner)/staff" },
+                { label: t("tabs.owner.analytics"), icon: "chart-bar" as const, route: "/(owner)/analytics" },
+              ].map((sc) => (
+                <TouchableOpacity
+                  key={sc.route}
+                  activeOpacity={0.8}
+                  onPress={() => router.push(sc.route as never)}
+                  style={[
+                    styles.shortcutTile,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.outlineVariant,
+                    },
+                  ]}
+                >
+                  <MaterialCommunityIcons name={sc.icon} size={20} color={theme.colors.onSurface} />
+                  <Text variant="titleSmall" style={[styles.semi, { color: theme.colors.onSurface }]}>
+                    {sc.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
-          </Surface>
+          </View>
         </>
       )}
     </ScrollView>
@@ -266,26 +301,46 @@ export function OwnerOverviewScreen() {
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 32 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  headerActions: { flexDirection: "row", alignItems: "center" },
-  title: { fontWeight: "800", flex: 1 },
+  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.4, flex: 1 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  cogBtn: { margin: 0, width: 40, height: 40, borderRadius: 20, borderWidth: 1 },
   loader: { marginTop: 40 },
-  emptyWrap: { padding: 24, borderRadius: 20, borderWidth: 1, gap: 12, alignItems: "center" },
-  chipRow: { gap: 8, paddingVertical: 4 },
-  card: { borderRadius: 18 },
-  coverBanner: {
-    width: "100%",
-    height: 150,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
+  emptyWrap: { padding: 24, borderRadius: 16, borderWidth: 1, gap: 12, alignItems: "center" },
+  chipRow: { gap: 8, paddingVertical: 2 },
+  salonPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  cardBody: { gap: 10, paddingTop: 14 },
+  heroCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
+  coverBanner: { width: "100%", height: 152 },
+  cardBody: { padding: 16, gap: 10 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  semi: { fontFamily: fontFamilies.semiBold },
   badgeRow: { flexDirection: "row", gap: 8, flexWrap: "wrap", alignItems: "center" },
+  codeBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   infoLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   flex: { flex: 1 },
-  banner: { padding: 12, borderRadius: 12, gap: 4 },
+  banner: { padding: 12, borderRadius: 12, borderWidth: 1, gap: 4 },
   actions: { flexDirection: "row", gap: 10, flexWrap: "wrap", marginTop: 4 },
-  shortcutsCard: { padding: 16, borderRadius: 18, borderWidth: 1, gap: 12 },
-  shortcutsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  shortcutBtn: { minWidth: "47%", flexGrow: 1 },
+  btn: { borderRadius: 12 },
+  shortcutsBlock: { gap: 10 },
+  shortcutsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  shortcutTile: {
+    minWidth: "47%",
+    flexGrow: 1,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 8,
+  },
 });

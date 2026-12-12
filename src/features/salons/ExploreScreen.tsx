@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { FlatList, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { ActivityIndicator, Button, Chip, Searchbar, Surface, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, IconButton, Searchbar, Text, useTheme } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/EmptyState";
@@ -11,6 +11,7 @@ import { SalonCard } from "@/components/SalonCard";
 import { SalonMapView } from "@/components/SalonMapView";
 import { normalizeApiError } from "@/api/errors";
 import { useLocation } from "@/hooks/useLocation";
+import { fontFamilies } from "@/theme/tokens";
 import type { GenderType } from "@/types/enums";
 import type { SalonFilterParams } from "@/types/models";
 import { FilterSheet } from "./FilterSheet";
@@ -60,8 +61,8 @@ export function ExploreScreen() {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.header}>
         <View>
-          <Text variant="headlineSmall" style={[styles.brand, { color: theme.colors.primary }]}>
-            {t("common.appName")}
+          <Text variant="headlineMedium" style={[styles.heading, { color: theme.colors.onSurface }]}>
+            {t("tabs.customer.explore")}
           </Text>
           <View style={styles.cityRow}>
             <MaterialCommunityIcons
@@ -70,7 +71,7 @@ export function ExploreScreen() {
               color={theme.colors.secondary}
             />
             <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              Baku · {salons.length} {t("explore.listView").toLowerCase()}
+              Baku · {salons.length}
             </Text>
           </View>
         </View>
@@ -80,22 +81,40 @@ export function ExploreScreen() {
         />
       </View>
 
-      <Surface
+      <View
         style={[
-          styles.searchWrap,
-          { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+          styles.searchPill,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.outlineVariant,
+          },
         ]}
-        elevation={1}
       >
         <Searchbar
           placeholder={t("explore.searchPlaceholder")}
           value={filters.search ?? ""}
           onChangeText={(text) => setFilters((prev) => ({ ...prev, search: text }))}
-          style={[styles.search, { backgroundColor: "transparent" }]}
+          style={styles.search}
+          inputStyle={styles.searchInput}
           elevation={0}
           testID="explore-search-input"
         />
-      </Surface>
+        <View style={[styles.filterDivider, { backgroundColor: theme.colors.outlineVariant }]} />
+        <View style={styles.filterBtnWrap}>
+          <IconButton
+            icon="tune"
+            size={20}
+            iconColor={activeFilterCount > 0 ? theme.colors.secondary : theme.colors.onSurface}
+            onPress={() => setFilterModalVisible(true)}
+            testID="open-filters-btn"
+            accessibilityLabel={t("common.filter")}
+            style={styles.filterIconBtn}
+          />
+          {activeFilterCount > 0 ? (
+            <View style={[styles.filterDot, { backgroundColor: theme.colors.secondary }]} />
+          ) : null}
+        </View>
+      </View>
 
       <ScrollView
         horizontal
@@ -103,65 +122,101 @@ export function ExploreScreen() {
         style={styles.chipsScroll}
         contentContainerStyle={styles.chipsRow}
       >
-        {GENDER_OPTIONS.map((g) => (
-          <Chip
-            key={g}
-            selected={(filters.gender_type ?? "ALL") === g}
-            onPress={() => setFilters((prev) => ({ ...prev, gender_type: g }))}
-            testID={`gender-filter-${g}`}
-          >
-            {g === "ALL" ? t("common.all") : t(`enums.gender.${g}`)}
-          </Chip>
-        ))}
+        {GENDER_OPTIONS.map((g) => {
+          const selected = (filters.gender_type ?? "ALL") === g;
+          return (
+            <TouchableOpacity
+              key={g}
+              activeOpacity={0.78}
+              onPress={() => setFilters((prev) => ({ ...prev, gender_type: g }))}
+              testID={`gender-filter-${g}`}
+              style={[
+                styles.filterPill,
+                selected
+                  ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+                  : {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.outlineVariant,
+                    },
+              ]}
+            >
+              <Text
+                variant="labelLarge"
+                style={{
+                  color: selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
+                }}
+              >
+                {g === "ALL" ? t("common.all") : t(`enums.gender.${g}`)}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
 
-        {(categoriesQuery.data ?? []).map((cat) => (
-          <Chip
-            key={cat.id}
-            selected={filters.category_id === cat.id}
-            onPress={() =>
-              setFilters((prev) => ({
-                ...prev,
-                category_id: prev.category_id === cat.id ? undefined : cat.id,
-              }))
-            }
-          >
-            {cat.name}
-          </Chip>
-        ))}
-      </ScrollView>
-
-      <View style={styles.toolbar}>
-        <Button
-          compact
-          mode={activeFilterCount > 0 ? "contained-tonal" : "outlined"}
-          icon="tune"
-          onPress={() => setFilterModalVisible(true)}
-          testID="open-filters-btn"
-        >
-          {activeFilterCount > 0
-            ? `${t("common.filter")} (${activeFilterCount})`
-            : t("common.filter")}
-        </Button>
-        <Button
-          compact
-          mode={filters.lat ? "contained-tonal" : "outlined"}
-          icon="crosshairs-gps"
-          loading={locLoading}
+        <TouchableOpacity
+          activeOpacity={0.78}
+          disabled={locLoading}
           onPress={() => void handleUseLocation()}
           testID="use-my-location-btn"
+          style={[
+            styles.filterPill,
+            styles.iconFilterPill,
+            filters.lat
+              ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+              : {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outlineVariant,
+                },
+          ]}
         >
-          {t("explore.useMyLocation")}
-        </Button>
-        <Button
-          compact
-          mode={viewMode === "map" ? "contained-tonal" : "outlined"}
-          icon={viewMode === "list" ? "map-outline" : "format-list-bulleted"}
-          onPress={() => setViewMode((m) => (m === "list" ? "map" : "list"))}
-          testID="toggle-map-view"
-        >
-          {viewMode === "list" ? t("explore.mapView") : t("explore.listView")}
-        </Button>
-      </View>
+          <MaterialCommunityIcons
+            name="crosshairs-gps"
+            size={14}
+            color={filters.lat ? theme.colors.onPrimary : theme.colors.onSurfaceVariant}
+          />
+          <Text
+            variant="labelLarge"
+            style={{
+              color: filters.lat ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
+            }}
+          >
+            {t("explore.useMyLocation")}
+          </Text>
+        </TouchableOpacity>
+
+        {(categoriesQuery.data ?? []).map((cat) => {
+          const selected = filters.category_id === cat.id;
+          return (
+            <TouchableOpacity
+              key={cat.id}
+              activeOpacity={0.78}
+              onPress={() =>
+                setFilters((prev) => ({
+                  ...prev,
+                  category_id: prev.category_id === cat.id ? undefined : cat.id,
+                }))
+              }
+              style={[
+                styles.filterPill,
+                selected
+                  ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+                  : {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.outlineVariant,
+                    },
+              ]}
+            >
+              <Text
+                variant="labelLarge"
+                style={{
+                  color: selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
+                }}
+              >
+                {cat.name}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
 
       <ErrorBanner message={locError} />
       <ErrorBanner message={apiErr} onRetry={() => void salonsQuery.refetch()} />
@@ -201,6 +256,25 @@ export function ExploreScreen() {
         />
       )}
 
+      <TouchableOpacity
+        activeOpacity={0.86}
+        onPress={() => setViewMode((m) => (m === "list" ? "map" : "list"))}
+        testID="toggle-map-view"
+        style={[
+          styles.floatingMapPill,
+          { backgroundColor: theme.colors.primary },
+        ]}
+      >
+        <MaterialCommunityIcons
+          name={viewMode === "list" ? "map-outline" : "format-list-bulleted"}
+          size={16}
+          color={theme.colors.onPrimary}
+        />
+        <Text variant="labelLarge" style={{ color: theme.colors.onPrimary }}>
+          {viewMode === "list" ? t("explore.mapView") : t("explore.listView")}
+        </Text>
+      </TouchableOpacity>
+
       <FilterSheet
         visible={filterModalVisible}
         filters={filters}
@@ -217,14 +291,63 @@ export function ExploreScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  brand: { fontWeight: "800", letterSpacing: 0.2 },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.4 },
   cityRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
-  searchWrap: { borderRadius: 16, borderWidth: 1, marginBottom: 10 },
-  search: { height: 48 },
-  chipsScroll: { minHeight: 44, maxHeight: 48, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
+  searchPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 999,
+    borderWidth: 1,
+    height: 48,
+    marginBottom: 10,
+    paddingRight: 6,
+  },
+  search: { flex: 1, backgroundColor: "transparent", height: 46 },
+  searchInput: { minHeight: 44 },
+  filterDivider: { width: 1, height: 24 },
+  filterBtnWrap: { position: "relative" },
+  filterIconBtn: { margin: 0 },
+  filterDot: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  chipsScroll: { minHeight: 40, maxHeight: 46, flexGrow: 0, flexShrink: 0, marginBottom: 12 },
   chipsRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 2 },
-  toolbar: { flexDirection: "row", gap: 8, marginBottom: 10, flexWrap: "wrap" },
+  filterPill: {
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconFilterPill: { flexDirection: "row", gap: 6 },
   loader: { marginTop: 40 },
-  listContent: { paddingBottom: 28 },
+  listContent: { paddingBottom: 88 },
+  floatingMapPill: {
+    position: "absolute",
+    bottom: 16,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 999,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    elevation: 6,
+  },
 });

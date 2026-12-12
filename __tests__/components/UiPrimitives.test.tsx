@@ -3,6 +3,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider, Text } from "react-native-paper";
 import { I18nextProvider } from "react-i18next";
 import i18n from "@/i18n";
+import { LOGIN_EDITORIAL_IMAGE, resolveImageSource } from "@/assets/salonImages";
 import { darkTheme } from "@/theme/paperTheme";
 import { getGenderBadgeTone, getStatusBadgeTone } from "@/theme/tokens";
 import { AvatarBadge } from "@/components/AvatarBadge";
@@ -32,7 +33,7 @@ const sampleSalon: Salon = {
   email: "hello@nizamigent.az",
   tax_id: "1401122331",
   registration_certificate_url: null,
-  cover_photo_url: "https://picsum.photos/seed/barber1/800/500",
+  cover_photo_url: "local://nizami-barber",
   status: "APPROVED",
   admin_note: null,
   reviewed_at: null,
@@ -133,5 +134,15 @@ describe("Baku Atelier UI Primitives & Dark Theme Contrast", () => {
     expect(retryButtons).toHaveLength(1);
     await fireEvent.press(retryButtons[0]);
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves local bundled salon imagery, external URLs, and null URIs cleanly", () => {
+    expect(LOGIN_EDITORIAL_IMAGE).toBeTruthy();
+    expect(resolveImageSource("local://nizami-barber")).toBeTruthy();
+    expect(resolveImageSource("https://example.com/studio.jpg")).toEqual({
+      uri: "https://example.com/studio.jpg",
+    });
+    expect(resolveImageSource(null)).toBeUndefined();
+    expect(resolveImageSource("  ")).toBeUndefined();
   });
 });

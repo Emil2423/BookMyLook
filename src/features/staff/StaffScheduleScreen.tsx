@@ -4,10 +4,10 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Button,
-  Card,
   Dialog,
   Portal,
   SegmentedButtons,
+  Surface,
   Text,
   TextInput,
   useTheme,
@@ -24,7 +24,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { useNotificationsQuery } from "@/features/notifications/useNotifications";
 import { useAuthStore } from "@/store/authStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
-import { getStatusBadgeTone } from "@/theme/tokens";
+import { fontFamilies } from "@/theme/tokens";
 import type { PaymentMethod } from "@/types/enums";
 import type { Appointment } from "@/types/models";
 import { formatDateTime, formatPrice } from "@/utils/format";
@@ -127,7 +127,7 @@ export function StaffScheduleScreen() {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Text variant="headlineSmall" style={styles.title}>
+          <Text variant="headlineMedium" style={[styles.title, { color: theme.colors.onSurface }]}>
             {t("tabs.staff.schedule")}
           </Text>
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -187,175 +187,186 @@ export function StaffScheduleScreen() {
             const canSettle =
               !isPaid && item.status !== "CANCELLED" && item.status !== "NO_SHOW";
             const customerLabel = item.customer_name ?? `Customer #${item.customer_id}`;
-            const accent = getStatusBadgeTone(item.status, theme.dark).text;
 
             return (
-              <Card
-                style={[styles.card, { borderLeftColor: accent }]}
+              <Surface
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+                elevation={0}
                 testID={`staff-appt-${item.id}`}
               >
-                <Card.Content style={styles.cardBody}>
-                  <View style={styles.rowBetween}>
-                    <View style={styles.customerHeader}>
-                      <AvatarBadge name={customerLabel} size={36} tone="neutral" />
-                      <View style={styles.flex}>
-                        <Text variant="titleMedium" style={styles.bold}>
-                          {customerLabel}
-                        </Text>
-                        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                          {item.confirmation_code} · {formatDateTime(item.start_datetime, locale)}
-                        </Text>
-                      </View>
-                    </View>
-                    <StatusChip status={item.status} domain="appointment" />
-                  </View>
-
-                  {item.customer_phone ? (
-                    <View style={styles.metaLine}>
-                      <MaterialCommunityIcons
-                        name="phone-outline"
-                        size={14}
-                        color={theme.colors.onSurfaceVariant}
-                      />
+                <View style={styles.rowBetween}>
+                  <View style={styles.customerHeader}>
+                    <AvatarBadge name={customerLabel} size={36} tone="neutral" />
+                    <View style={styles.flex}>
+                      <Text variant="titleMedium" style={[styles.semi, { color: theme.colors.onSurface }]}>
+                        {customerLabel}
+                      </Text>
                       <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        {item.customer_phone}
+                        {item.confirmation_code} · {formatDateTime(item.start_datetime, locale)}
                       </Text>
                     </View>
-                  ) : null}
-
-                  <Text variant="bodyMedium">
-                    {item.services.map((s) => s.service_name).join(", ")}
-                  </Text>
-
-                  <View style={styles.rowBetween}>
-                    <Text variant="titleSmall" style={[styles.bold, { color: theme.colors.primary }]}>
-                      {formatPrice(item.estimated_total_price)}
-                    </Text>
-                    <StatusChip
-                      status={item.payment?.status ?? "UNPAID"}
-                      domain="payment"
-                    />
                   </View>
+                  <StatusChip status={item.status} domain="appointment" />
+                </View>
 
-                  {item.customer_note ? (
+                {item.customer_phone ? (
+                  <View style={styles.metaLine}>
+                    <MaterialCommunityIcons
+                      name="phone-outline"
+                      size={14}
+                      color={theme.colors.onSurfaceVariant}
+                    />
                     <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {item.customer_note}
+                      {item.customer_phone}
                     </Text>
-                  ) : null}
+                  </View>
+                ) : null}
 
-                  <View style={styles.actions}>
-                    {item.status === "PENDING" ? (
-                      <>
-                        <Button
-                          compact
-                          mode="contained"
-                          onPress={() =>
-                            statusMutation.mutate({
-                              appointmentId: item.id,
-                              status: "CONFIRMED",
-                            })
-                          }
-                          testID={`confirm-appt-${item.id}`}
-                        >
-                          {t("staff.confirmBooking")}
-                        </Button>
-                        <Button
-                          compact
-                          mode="outlined"
-                          textColor={theme.colors.error}
-                          onPress={() => setDeclineTarget(item)}
-                          testID={`decline-appt-${item.id}`}
-                        >
-                          {t("staff.declineBooking")}
-                        </Button>
-                      </>
-                    ) : null}
+                <Text variant="bodyMedium">
+                  {item.services.map((s) => s.service_name).join(", ")}
+                </Text>
 
-                    {item.status === "CONFIRMED" ? (
-                      <>
-                        <Button
-                          compact
-                          mode="contained"
-                          onPress={() =>
-                            statusMutation.mutate({
-                              appointmentId: item.id,
-                              status: "IN_PROGRESS",
-                            })
-                          }
-                          testID={`start-appt-${item.id}`}
-                        >
-                          {t("staff.startService")}
-                        </Button>
-                        <Button
-                          compact
-                          mode="outlined"
-                          onPress={() =>
-                            statusMutation.mutate({
-                              appointmentId: item.id,
-                              status: "NO_SHOW",
-                            })
-                          }
-                          testID={`noshow-appt-${item.id}`}
-                        >
-                          {t("staff.markNoShow")}
-                        </Button>
-                        <Button
-                          compact
-                          mode="text"
-                          textColor={theme.colors.error}
-                          onPress={() => setDeclineTarget(item)}
-                          testID={`decline-appt-${item.id}`}
-                        >
-                          {t("staff.declineBooking")}
-                        </Button>
-                      </>
-                    ) : null}
+                <View style={styles.rowBetween}>
+                  <Text variant="titleSmall" style={[styles.semi, { color: theme.colors.onSurface }]}>
+                    {formatPrice(item.estimated_total_price)}
+                  </Text>
+                  <StatusChip
+                    status={item.payment?.status ?? "UNPAID"}
+                    domain="payment"
+                  />
+                </View>
 
-                    {item.status === "IN_PROGRESS" ? (
-                      <>
-                        <Button
-                          compact
-                          mode="contained"
-                          onPress={() =>
-                            statusMutation.mutate({
-                              appointmentId: item.id,
-                              status: "COMPLETED",
-                            })
-                          }
-                          testID={`complete-appt-${item.id}`}
-                        >
-                          {t("staff.completeService")}
-                        </Button>
-                        <Button
-                          compact
-                          mode="outlined"
-                          onPress={() =>
-                            statusMutation.mutate({
-                              appointmentId: item.id,
-                              status: "NO_SHOW",
-                            })
-                          }
-                          testID={`noshow-appt-${item.id}`}
-                        >
-                          {t("staff.markNoShow")}
-                        </Button>
-                      </>
-                    ) : null}
+                {item.customer_note ? (
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {item.customer_note}
+                  </Text>
+                ) : null}
 
-                    {canSettle ? (
+                <View style={styles.actions}>
+                  {item.status === "PENDING" ? (
+                    <>
                       <Button
                         compact
-                        icon="cash-register"
-                        mode="outlined"
-                        onPress={() => setSettleTarget(item)}
-                        testID={`settle-payment-appt-${item.id}`}
+                        mode="contained"
+                        onPress={() =>
+                          statusMutation.mutate({
+                            appointmentId: item.id,
+                            status: "CONFIRMED",
+                          })
+                        }
+                        style={styles.actionBtn}
+                        testID={`confirm-appt-${item.id}`}
                       >
-                        {t("staff.settlePayment")}
+                        {t("staff.confirmBooking")}
                       </Button>
-                    ) : null}
-                  </View>
-                </Card.Content>
-              </Card>
+                      <Button
+                        compact
+                        mode="outlined"
+                        textColor={theme.colors.error}
+                        onPress={() => setDeclineTarget(item)}
+                        style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                        testID={`decline-appt-${item.id}`}
+                      >
+                        {t("staff.declineBooking")}
+                      </Button>
+                    </>
+                  ) : null}
+
+                  {item.status === "CONFIRMED" ? (
+                    <>
+                      <Button
+                        compact
+                        mode="contained"
+                        onPress={() =>
+                          statusMutation.mutate({
+                            appointmentId: item.id,
+                            status: "IN_PROGRESS",
+                          })
+                        }
+                        style={styles.actionBtn}
+                        testID={`start-appt-${item.id}`}
+                      >
+                        {t("staff.startService")}
+                      </Button>
+                      <Button
+                        compact
+                        mode="outlined"
+                        onPress={() =>
+                          statusMutation.mutate({
+                            appointmentId: item.id,
+                            status: "NO_SHOW",
+                          })
+                        }
+                        style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                        testID={`noshow-appt-${item.id}`}
+                      >
+                        {t("staff.markNoShow")}
+                      </Button>
+                      <Button
+                        compact
+                        mode="text"
+                        textColor={theme.colors.error}
+                        onPress={() => setDeclineTarget(item)}
+                        testID={`decline-appt-${item.id}`}
+                      >
+                        {t("staff.declineBooking")}
+                      </Button>
+                    </>
+                  ) : null}
+
+                  {item.status === "IN_PROGRESS" ? (
+                    <>
+                      <Button
+                        compact
+                        mode="contained"
+                        onPress={() =>
+                          statusMutation.mutate({
+                            appointmentId: item.id,
+                            status: "COMPLETED",
+                          })
+                        }
+                        style={styles.actionBtn}
+                        testID={`complete-appt-${item.id}`}
+                      >
+                        {t("staff.completeService")}
+                      </Button>
+                      <Button
+                        compact
+                        mode="outlined"
+                        onPress={() =>
+                          statusMutation.mutate({
+                            appointmentId: item.id,
+                            status: "NO_SHOW",
+                          })
+                        }
+                        style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                        testID={`noshow-appt-${item.id}`}
+                      >
+                        {t("staff.markNoShow")}
+                      </Button>
+                    </>
+                  ) : null}
+
+                  {canSettle ? (
+                    <Button
+                      compact
+                      icon="cash-register"
+                      mode="outlined"
+                      onPress={() => setSettleTarget(item)}
+                      style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                      testID={`settle-payment-appt-${item.id}`}
+                    >
+                      {t("staff.settlePayment")}
+                    </Button>
+                  ) : null}
+                </View>
+              </Surface>
             );
           }}
           ListEmptyComponent={
@@ -409,20 +420,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 10,
+    marginBottom: 12,
   },
   headerLeft: { flex: 1 },
-  title: { fontWeight: "800" },
+  title: { fontFamily: fontFamilies.bold, letterSpacing: -0.4 },
   kpiRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
   tabs: { marginBottom: 12 },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 10 },
-  card: { marginBottom: 10, borderRadius: 16, borderLeftWidth: 4 },
-  cardBody: { gap: 8 },
+  card: { marginBottom: 10, padding: 14, borderRadius: 14, borderWidth: 1, gap: 8 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   customerHeader: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
   flex: { flex: 1 },
   metaLine: { flexDirection: "row", alignItems: "center", gap: 6 },
-  bold: { fontWeight: "700" },
+  semi: { fontFamily: fontFamilies.semiBold },
   actions: { flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 4 },
+  actionBtn: { borderRadius: 10 },
 });

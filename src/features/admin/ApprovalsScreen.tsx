@@ -1,14 +1,13 @@
 import React, { useState } from "react";
-import { FlatList, Image, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, Image, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import {
   ActivityIndicator,
   Button,
-  Card,
-  Chip,
   Dialog,
   HelperText,
   IconButton,
   Portal,
+  Surface,
   Text,
   TextInput,
   useTheme,
@@ -16,9 +15,11 @@ import {
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
+import { resolveImageSource } from "@/assets/salonImages";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { StatusChip } from "@/components/StatusChip";
+import { fontFamilies } from "@/theme/tokens";
 import type { SalonStatus } from "@/types/enums";
 import type { Salon } from "@/types/models";
 import { useAdminSalonsQuery, useReviewSalonMutation } from "./useAdmin";
@@ -121,14 +122,30 @@ export function ApprovalsScreen() {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.header}>
         <View style={styles.titleWrap}>
-          <Text variant="headlineSmall" style={styles.bold}>
+          <Text variant="headlineMedium" style={[styles.bold, { color: theme.colors.onSurface }]}>
             {t("admin.approvalsTitle")}
           </Text>
-          <Chip compact>{(salonsQuery.data ?? []).length}</Chip>
+          <View
+            style={[
+              styles.countPill,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.outlineVariant,
+              },
+            ]}
+          >
+            <Text variant="labelMedium" style={{ color: theme.colors.onSurface }}>
+              {(salonsQuery.data ?? []).length}
+            </Text>
+          </View>
         </View>
         <IconButton
           icon="cog-outline"
+          size={20}
+          iconColor={theme.colors.onSurface}
+          containerColor={theme.colors.surface}
           onPress={() => router.push("/(admin)/profile")}
+          style={[styles.cogBtn, { borderColor: theme.colors.outlineVariant }]}
           testID="admin-profile-btn"
           accessibilityLabel={t("profile.title")}
         />
@@ -140,16 +157,35 @@ export function ApprovalsScreen() {
         style={styles.filterStrip}
         contentContainerStyle={styles.chipRow}
       >
-        {APPROVAL_FILTERS.map((st) => (
-          <Chip
-            key={st}
-            selected={statusFilter === st}
-            onPress={() => setStatusFilter(st)}
-            testID={`admin-filter-${st}`}
-          >
-            {st === "ALL" ? t("common.all") : t(`enums.salonStatus.${st}`)}
-          </Chip>
-        ))}
+        {APPROVAL_FILTERS.map((st) => {
+          const active = statusFilter === st;
+          return (
+            <TouchableOpacity
+              key={st}
+              activeOpacity={0.8}
+              onPress={() => setStatusFilter(st)}
+              testID={`admin-filter-${st}`}
+              style={[
+                styles.filterPill,
+                active
+                  ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+                  : {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.outlineVariant,
+                    },
+              ]}
+            >
+              <Text
+                variant="labelMedium"
+                style={{
+                  color: active ? theme.colors.onPrimary : theme.colors.onSurfaceVariant,
+                }}
+              >
+                {st === "ALL" ? t("common.all") : t(`enums.salonStatus.${st}`)}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </ScrollView>
 
       <ErrorBanner message={apiErr} onRetry={() => void salonsQuery.refetch()} />
@@ -163,11 +199,25 @@ export function ApprovalsScreen() {
           onRefresh={() => void salonsQuery.refetch()}
           refreshing={salonsQuery.isRefetching}
           contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <Card style={styles.card} testID={`admin-approval-card-${item.id}`}>
-              <Card.Content style={styles.cardBody}>
+          renderItem={({ item }) => {
+            const certSrc = resolveImageSource(item.registration_certificate_url);
+            return (
+              <Surface
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+                elevation={0}
+                testID={`admin-approval-card-${item.id}`}
+              >
                 <View style={styles.rowBetween}>
-                  <Text variant="titleMedium" style={styles.bold}>
+                  <Text
+                    variant="titleMedium"
+                    style={[styles.semi, styles.flex, { color: theme.colors.onSurface }]}
+                  >
                     {item.name}
                   </Text>
                   <StatusChip status={item.status} domain="salon" />
@@ -177,12 +227,15 @@ export function ApprovalsScreen() {
                   {item.address}, {item.city} · Tax ID: {item.tax_id}
                 </Text>
 
-                {item.registration_certificate_url ? (
+                {certSrc ? (
                   <View style={[styles.certWrap, { borderColor: theme.colors.outlineVariant }]}>
-                    <Text variant="labelSmall">{t("owner.registrationCert")}</Text>
+                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {t("owner.registrationCert").toUpperCase()}
+                    </Text>
                     <Image
-                      source={{ uri: item.registration_certificate_url }}
+                      source={certSrc}
                       style={styles.certImage}
+                      resizeMode="cover"
                       testID={`admin-cert-preview-${item.id}`}
                     />
                   </View>
@@ -201,6 +254,7 @@ export function ApprovalsScreen() {
                     onPress={() =>
                       void reviewMutation.mutateAsync({ salonId: item.id, status: "APPROVED" })
                     }
+                    style={styles.actionBtn}
                     testID={`admin-approve-salon-${item.id}`}
                   >
                     {t("admin.approve")}
@@ -211,6 +265,7 @@ export function ApprovalsScreen() {
                     onPress={() =>
                       setReviewTarget({ salon: item, status: "CHANGES_REQUESTED" })
                     }
+                    style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
                     testID={`admin-changes-salon-${item.id}`}
                   >
                     {t("admin.requestChanges")}
@@ -220,14 +275,15 @@ export function ApprovalsScreen() {
                     mode="outlined"
                     textColor={theme.colors.error}
                     onPress={() => setReviewTarget({ salon: item, status: "REJECTED" })}
+                    style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
                     testID={`admin-reject-salon-${item.id}`}
                   >
                     {t("admin.reject")}
                   </Button>
                 </View>
-              </Card.Content>
-            </Card>
-          )}
+              </Surface>
+            );
+          }}
           ListEmptyComponent={
             <EmptyState icon="shield-check-outline" title={t("admin.emptyQueue")} />
           }
@@ -270,19 +326,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 10,
   },
   titleWrap: { flexDirection: "row", alignItems: "center", gap: 8 },
-  bold: { fontWeight: "700" },
-  filterStrip: { maxHeight: 42, marginBottom: 8 },
+  bold: { fontFamily: fontFamilies.bold, letterSpacing: -0.4 },
+  semi: { fontFamily: fontFamilies.semiBold },
+  flex: { flex: 1 },
+  countPill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
+  cogBtn: { margin: 0, width: 40, height: 40, borderRadius: 20, borderWidth: 1 },
+  filterStrip: { minHeight: 40, maxHeight: 44, flexGrow: 0, flexShrink: 0, marginBottom: 10 },
   chipRow: { gap: 8, alignItems: "center" },
+  filterPill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 10 },
-  card: { borderRadius: 16, marginBottom: 8 },
-  cardBody: { gap: 8 },
+  card: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 10, marginBottom: 10 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  certWrap: { gap: 6, padding: 8, borderRadius: 12, borderWidth: 1 },
+  certWrap: { gap: 6, padding: 10, borderRadius: 12, borderWidth: 1 },
   certImage: { width: "100%", height: 140, borderRadius: 10 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  actionBtn: { borderRadius: 10 },
   dialogBody: { gap: 10 },
 });

@@ -4,7 +4,6 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Button,
-  Card,
   Dialog,
   Portal,
   SegmentedButtons,
@@ -20,7 +19,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { StatusChip } from "@/components/StatusChip";
 import { normalizeApiError } from "@/api/errors";
 import { usePreferencesStore } from "@/store/preferencesStore";
-import { getStatusBadgeTone } from "@/theme/tokens";
+import { fontFamilies } from "@/theme/tokens";
 import type { Appointment } from "@/types/models";
 import { canModifyAppointment } from "@/utils/booking";
 import { formatDateTime, formatPrice } from "@/utils/format";
@@ -78,7 +77,7 @@ export function BookingsHistoryScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Text variant="headlineSmall" style={styles.heading}>
+      <Text variant="headlineMedium" style={[styles.heading, { color: theme.colors.onSurface }]}>
         {t("bookings.title")}
       </Text>
 
@@ -123,114 +122,126 @@ export function BookingsHistoryScreen() {
             const showCutoffNotice =
               ["PENDING", "CONFIRMED"].includes(item.status) && !modifiable;
             const canReview = item.status === "COMPLETED" && !item.has_review;
-            const accentColor = getStatusBadgeTone(item.status, theme.dark).text;
 
             return (
-              <Card
-                style={[styles.card, { borderLeftColor: accentColor }]}
+              <Surface
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+                elevation={0}
                 testID={`booking-card-${item.id}`}
               >
-                <Card.Content style={styles.cardContent}>
-                  <View style={styles.rowBetween}>
-                    <Text variant="titleMedium" style={[styles.bold, styles.flex]}>
-                      {item.salon_name}
-                    </Text>
-                    <StatusChip status={item.status} />
-                  </View>
-
-                  <View style={styles.metaLine}>
-                    <MaterialCommunityIcons
-                      name="calendar-clock"
-                      size={15}
-                      color={theme.colors.onSurfaceVariant}
-                    />
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {item.confirmation_code} · {formatDateTime(item.start_datetime, locale)}
-                    </Text>
-                  </View>
-
-                  <Text variant="bodyMedium">
-                    {item.services.map((s) => s.service_name).join(", ")} ·{" "}
-                    <Text style={[styles.bold, { color: theme.colors.primary }]}>
-                      {formatPrice(item.estimated_total_price)}
-                    </Text>
+                <View style={styles.rowBetween}>
+                  <Text
+                    variant="titleMedium"
+                    style={[styles.semi, styles.flex, { color: theme.colors.onSurface }]}
+                  >
+                    {item.salon_name}
                   </Text>
+                  <StatusChip status={item.status} />
+                </View>
 
-                  {showCutoffNotice ? (
-                    <Surface
-                      style={[
-                        styles.cutoffPill,
-                        { backgroundColor: theme.colors.errorContainer },
-                      ]}
-                      elevation={0}
+                <View style={styles.metaLine}>
+                  <MaterialCommunityIcons
+                    name="calendar-clock"
+                    size={15}
+                    color={theme.colors.onSurfaceVariant}
+                  />
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {item.confirmation_code} · {formatDateTime(item.start_datetime, locale)}
+                  </Text>
+                </View>
+
+                <Text variant="bodyMedium">
+                  {item.services.map((s) => s.service_name).join(", ")} ·{" "}
+                  <Text style={[styles.semi, { color: theme.colors.onSurface }]}>
+                    {formatPrice(item.estimated_total_price)}
+                  </Text>
+                </Text>
+
+                {showCutoffNotice ? (
+                  <View
+                    style={[
+                      styles.cutoffPill,
+                      {
+                        backgroundColor: theme.colors.errorContainer,
+                        borderColor: theme.colors.outlineVariant,
+                      },
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="clock-alert-outline"
+                      size={15}
+                      color={theme.colors.onErrorContainer}
+                    />
+                    <Text
+                      variant="bodySmall"
+                      style={{ color: theme.colors.onErrorContainer, flex: 1 }}
                     >
-                      <MaterialCommunityIcons
-                        name="clock-alert-outline"
-                        size={15}
-                        color={theme.colors.onErrorContainer}
-                      />
-                      <Text
-                        variant="bodySmall"
-                        style={{ color: theme.colors.onErrorContainer, flex: 1 }}
-                      >
-                        {t("bookings.cutoffNotice")}
-                      </Text>
-                    </Surface>
-                  ) : null}
+                      {t("bookings.cutoffNotice")}
+                    </Text>
+                  </View>
+                ) : null}
 
-                  <View style={styles.actions}>
-                    <Button
-                      compact
-                      icon="ticket-confirmation-outline"
-                      mode="outlined"
-                      onPress={() => router.push(`/(customer)/voucher/${item.id}`)}
-                    >
-                      {t("booking.viewVoucher")}
-                    </Button>
+                <View style={styles.actions}>
+                  <Button
+                    compact
+                    mode="outlined"
+                    onPress={() => router.push(`/(customer)/voucher/${item.id}`)}
+                    style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                  >
+                    {t("booking.viewVoucher")}
+                  </Button>
 
-                    {["PENDING", "CONFIRMED"].includes(item.status) ? (
-                      <>
-                        <Button
-                          compact
-                          mode="outlined"
-                          disabled={!modifiable}
-                          onPress={() => setRescheduleTarget(item)}
-                          testID={`reschedule-appt-${item.id}`}
-                        >
-                          {t("bookings.reschedule")}
-                        </Button>
-                        <Button
-                          compact
-                          mode="outlined"
-                          disabled={!modifiable}
-                          onPress={() => setCancelTarget(item)}
-                          testID={`cancel-appt-${item.id}`}
-                        >
-                          {t("bookings.cancelBooking")}
-                        </Button>
-                      </>
-                    ) : null}
-
-                    {canReview ? (
+                  {["PENDING", "CONFIRMED"].includes(item.status) ? (
+                    <>
                       <Button
                         compact
-                        icon="star-outline"
-                        mode="contained"
-                        onPress={() => setReviewTarget(item)}
-                        testID={`leave-review-${item.id}`}
+                        mode="outlined"
+                        disabled={!modifiable}
+                        onPress={() => setRescheduleTarget(item)}
+                        style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                        testID={`reschedule-appt-${item.id}`}
                       >
-                        {t("bookings.leaveReview")}
+                        {t("bookings.reschedule")}
                       </Button>
-                    ) : null}
+                      <Button
+                        compact
+                        mode="outlined"
+                        disabled={!modifiable}
+                        onPress={() => setCancelTarget(item)}
+                        style={[styles.actionBtn, { borderColor: theme.colors.outlineVariant }]}
+                        testID={`cancel-appt-${item.id}`}
+                      >
+                        {t("bookings.cancelBooking")}
+                      </Button>
+                    </>
+                  ) : null}
 
-                    {item.status === "COMPLETED" && item.has_review ? (
-                      <Text variant="labelMedium" style={{ color: theme.colors.primary, fontWeight: "700" }}>
-                        ✓ {t("bookings.reviewedBadge")}
-                      </Text>
-                    ) : null}
-                  </View>
-                </Card.Content>
-              </Card>
+                  {canReview ? (
+                    <Button
+                      compact
+                      icon="star-outline"
+                      mode="contained"
+                      onPress={() => setReviewTarget(item)}
+                      style={styles.actionBtn}
+                      testID={`leave-review-${item.id}`}
+                    >
+                      {t("bookings.leaveReview")}
+                    </Button>
+                  ) : null}
+
+                  {item.status === "COMPLETED" && item.has_review ? (
+                    <Text variant="labelMedium" style={[styles.semi, { color: theme.colors.onSurface }]}>
+                      ✓ {t("bookings.reviewedBadge")}
+                    </Text>
+                  ) : null}
+                </View>
+              </Surface>
             );
           }}
           ListEmptyComponent={
@@ -290,16 +301,15 @@ export function BookingsHistoryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  heading: { fontWeight: "800", marginBottom: 12 },
+  heading: { fontFamily: fontFamilies.bold, letterSpacing: -0.4, marginBottom: 12 },
   tabs: { marginBottom: 12 },
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 10 },
-  card: { marginBottom: 10, borderRadius: 16, borderLeftWidth: 4 },
-  cardContent: { gap: 8 },
+  card: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8, marginBottom: 10 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   flex: { flex: 1 },
   metaLine: { flexDirection: "row", alignItems: "center", gap: 6 },
-  bold: { fontWeight: "700" },
+  semi: { fontFamily: fontFamilies.semiBold },
   cutoffPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -307,6 +317,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 10,
+    borderWidth: 1,
   },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 4 },
+  actionBtn: { borderRadius: 10 },
 });

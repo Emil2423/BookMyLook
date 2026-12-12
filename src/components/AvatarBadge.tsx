@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
+import { fontFamilies } from "@/theme/tokens";
 
 interface AvatarBadgeProps {
   name: string;
@@ -23,18 +24,17 @@ export function AvatarBadge({
   testID,
 }: AvatarBadgeProps) {
   const theme = useTheme();
-  const bg =
-    tone === "secondary"
+  const isInverse = tone === "primary";
+  const bg = isInverse
+    ? theme.colors.primary
+    : tone === "secondary"
       ? theme.colors.secondaryContainer
-      : tone === "neutral"
-        ? theme.colors.surfaceVariant
-        : theme.colors.primaryContainer;
-  const fg =
-    tone === "secondary"
+      : theme.colors.surfaceVariant;
+  const fg = isInverse
+    ? theme.colors.onPrimary
+    : tone === "secondary"
       ? theme.colors.onSecondaryContainer
-      : tone === "neutral"
-        ? theme.colors.onSurfaceVariant
-        : theme.colors.onPrimaryContainer;
+      : theme.colors.onSurface;
 
   return (
     <View
@@ -46,6 +46,7 @@ export function AvatarBadge({
           height: size,
           borderRadius: size / 2,
           backgroundColor: bg,
+          borderColor: theme.colors.outlineVariant,
         },
       ]}
     >
@@ -63,9 +64,10 @@ const styles = StyleSheet.create({
   circle: {
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
   },
   initials: {
-    fontWeight: "700",
+    fontFamily: fontFamilies.semiBold,
     letterSpacing: 0.4,
   },
 });

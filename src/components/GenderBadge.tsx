@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import { getGenderBadgeTone } from "@/theme/tokens";
+import { fontFamilies, getGenderBadgeTone } from "@/theme/tokens";
 import type { GenderApplicability, GenderType } from "@/types/enums";
 
 interface GenderBadgeProps {
@@ -32,12 +32,12 @@ export function GenderBadge({ value }: GenderBadgeProps) {
 const styles = StyleSheet.create({
   pill: {
     alignSelf: "flex-start",
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
   },
   label: {
-    fontWeight: "700",
+    fontFamily: fontFamilies.semiBold,
   },
 });

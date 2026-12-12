@@ -185,6 +185,7 @@
     "pendingApprovalBanner": "Pending Confirmation — The salon will confirm your slot shortly.",
     "confirmedBanner": "Confirmed — Show this code at the salon counter.",
     "itemizedServices": "Itemized Services",
+    "dateTimeLabel": "Date & Time",
     "viewVoucher": "View Voucher"
   },
   "bookings": {

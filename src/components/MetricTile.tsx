@@ -2,7 +2,7 @@ import React, { type ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Surface, Text, useTheme } from "react-native-paper";
-import { brandColors } from "@/theme/tokens";
+import { brandColors, fontFamilies } from "@/theme/tokens";
 
 interface MetricTileProps {
   icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -21,7 +21,7 @@ export function MetricTile({
 }: MetricTileProps) {
   const theme = useTheme();
 
-  const accent =
+  const iconColor =
     tone === "success"
       ? theme.dark
         ? brandColors.successDark
@@ -32,10 +32,7 @@ export function MetricTile({
           : brandColors.warning
         : tone === "secondary"
           ? theme.colors.secondary
-          : theme.colors.primary;
-
-  const badgeBg =
-    tone === "secondary" ? theme.colors.secondaryContainer : theme.colors.surfaceVariant;
+          : theme.colors.onSurfaceVariant;
 
   return (
     <Surface
@@ -47,19 +44,23 @@ export function MetricTile({
           borderColor: theme.colors.outlineVariant,
         },
       ]}
-      elevation={1}
+      elevation={0}
     >
-      <View style={[styles.iconCircle, { backgroundColor: badgeBg }]}>
-        <MaterialCommunityIcons name={icon} size={18} color={accent} />
+      <View style={styles.topRow}>
+        <Text
+          variant="labelSmall"
+          numberOfLines={1}
+          style={[styles.label, { color: theme.colors.onSurfaceVariant }]}
+        >
+          {label.toUpperCase()}
+        </Text>
+        <MaterialCommunityIcons name={icon} size={16} color={iconColor} />
       </View>
       <Text
-        variant="labelSmall"
+        variant="headlineSmall"
+        style={[styles.value, { color: theme.colors.onSurface }]}
         numberOfLines={1}
-        style={[styles.label, { color: theme.colors.onSurfaceVariant }]}
       >
-        {label}
-      </Text>
-      <Text variant="titleLarge" style={styles.value} numberOfLines={1}>
         {value}
       </Text>
     </Surface>
@@ -70,22 +71,23 @@ const styles = StyleSheet.create({
   tile: {
     flex: 1,
     minWidth: 100,
-    padding: 12,
-    borderRadius: 16,
+    padding: 14,
+    borderRadius: 14,
     borderWidth: 1,
+    gap: 8,
+  },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 6,
   },
-  iconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   label: {
-    fontWeight: "600",
+    flex: 1,
+    fontFamily: fontFamilies.semiBold,
+    letterSpacing: 0.4,
   },
   value: {
-    fontWeight: "800",
+    fontFamily: fontFamilies.bold,
   },
 });

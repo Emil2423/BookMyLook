@@ -20,14 +20,14 @@ export function ErrorBanner({ message, onRetry }: ErrorBannerProps) {
         styles.banner,
         {
           backgroundColor: theme.colors.errorContainer,
-          borderColor: theme.colors.error,
+          borderColor: theme.colors.outlineVariant,
         },
       ]}
       elevation={0}
     >
       <MaterialCommunityIcons
         name="alert-circle-outline"
-        size={20}
+        size={18}
         color={theme.colors.onErrorContainer}
       />
       <View style={styles.textWrap}>
@@ -54,9 +54,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     marginBottom: 12,
   },

@@ -73,6 +73,21 @@ jest.mock("expo-clipboard", () => ({
   getStringAsync: jest.fn(async () => ""),
 }));
 
+// Mock expo-font & @expo-google-fonts/plus-jakarta-sans
+jest.mock("expo-font", () => ({
+  useFonts: jest.fn(() => [true, null]),
+  loadAsync: jest.fn(async () => undefined),
+  isLoaded: jest.fn(() => true),
+}));
+
+jest.mock("@expo-google-fonts/plus-jakarta-sans", () => ({
+  useFonts: jest.fn(() => [true, null]),
+  PlusJakartaSans_400Regular: "PlusJakartaSans_400Regular",
+  PlusJakartaSans_500Medium: "PlusJakartaSans_500Medium",
+  PlusJakartaSans_600SemiBold: "PlusJakartaSans_600SemiBold",
+  PlusJakartaSans_700Bold: "PlusJakartaSans_700Bold",
+}));
+
 // Mock expo-constants
 jest.mock("expo-constants", () => ({
   __esModule: true,

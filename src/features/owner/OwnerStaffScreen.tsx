@@ -4,7 +4,6 @@ import * as Clipboard from "expo-clipboard";
 import {
   ActivityIndicator,
   Button,
-  Card,
   Chip,
   Dialog,
   HelperText,
@@ -280,18 +279,18 @@ export function OwnerStaffScreen() {
             styles.inviteCard,
             {
               backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.primary,
+              borderColor: theme.colors.outlineVariant,
               borderWidth: 1,
             },
           ]}
-          elevation={1}
+          elevation={0}
         >
-          <Text variant="labelLarge" style={{ color: theme.colors.primary, fontWeight: "700" }}>
-            {t("owner.inviteCodeCard")}
+          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, letterSpacing: 0.6 }}>
+            {t("owner.inviteCodeCard").toUpperCase()}
           </Text>
           <Text
             variant="titleLarge"
-            style={[styles.codeText, { color: theme.colors.primary }]}
+            style={[styles.codeText, { color: theme.colors.onSurface }]}
             testID="owner-invite-code-text"
           >
             {activeSalon.invite_code ?? "—"}
@@ -302,6 +301,7 @@ export function OwnerStaffScreen() {
               mode="outlined"
               icon="content-copy"
               onPress={() => void handleCopyCode()}
+              style={{ borderColor: theme.colors.outlineVariant }}
               testID="copy-invite-code-btn"
             >
               {t("owner.copyCode")}
@@ -316,6 +316,7 @@ export function OwnerStaffScreen() {
                 setCopiedNotice(false);
                 void rotateCode.mutateAsync(activeSalon.id).catch(() => {});
               }}
+              style={{ borderColor: theme.colors.outlineVariant }}
               testID="regenerate-invite-code-btn"
             >
               {t("owner.regenerateCode")}
@@ -341,63 +342,74 @@ export function OwnerStaffScreen() {
           refreshing={staffQuery.isRefetching}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (
-            <Card style={styles.card} testID={`owner-staff-${item.id}`}>
-              <Card.Content style={styles.cardBody}>
-                <View style={styles.rowBetween}>
-                  <AvatarBadge name={item.full_name} size={38} tone="secondary" />
-                  <View style={styles.flex}>
-                    <Text variant="titleMedium" style={styles.bold}>
-                      {item.full_name}
-                    </Text>
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {item.specialization} · {item.email ?? ""}
-                    </Text>
-                  </View>
-                  <IconButton
-                    icon="delete-outline"
-                    disabled={isSuspended}
-                    onPress={() => removeStaff.mutate(item.id)}
-                    testID={`remove-staff-${item.id}`}
-                  />
+            <Surface
+              style={[
+                styles.staffRowCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outlineVariant,
+                },
+              ]}
+              elevation={0}
+              testID={`owner-staff-${item.id}`}
+            >
+              <View style={styles.rowBetween}>
+                <AvatarBadge name={item.full_name} size={38} tone="primary" />
+                <View style={styles.flex}>
+                  <Text variant="titleMedium" style={styles.bold}>
+                    {item.full_name}
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {item.specialization} · {item.email ?? ""}
+                  </Text>
                 </View>
+                <IconButton
+                  icon="delete-outline"
+                  disabled={isSuspended}
+                  onPress={() => removeStaff.mutate(item.id)}
+                  testID={`remove-staff-${item.id}`}
+                />
+              </View>
 
-                <View style={styles.actions}>
-                  <Button
-                    compact
-                    mode="outlined"
-                    disabled={isSuspended}
-                    onPress={() => setQualTarget(item)}
-                    testID={`edit-staff-services-${item.id}`}
-                  >
-                    {t("owner.assignServices")}
-                  </Button>
-                  <Button
-                    compact
-                    mode="outlined"
-                    disabled={isSuspended}
-                    onPress={() => {
-                      setShiftError(null);
-                      setShiftTarget(item);
-                    }}
-                    testID={`add-staff-shift-${item.id}`}
-                  >
-                    {t("staff.addShift")}
-                  </Button>
-                  <Button
-                    compact
-                    mode="outlined"
-                    disabled={isSuspended}
-                    onPress={() => {
-                      setTimeOffError(null);
-                      setTimeOffTarget(item);
-                    }}
-                    testID={`add-staff-timeoff-${item.id}`}
-                  >
-                    {t("staff.addTimeOff")}
-                  </Button>
-                </View>
-              </Card.Content>
-            </Card>
+              <View style={styles.actions}>
+                <Button
+                  compact
+                  mode="outlined"
+                  disabled={isSuspended}
+                  onPress={() => setQualTarget(item)}
+                  style={{ borderColor: theme.colors.outlineVariant }}
+                  testID={`edit-staff-services-${item.id}`}
+                >
+                  {t("owner.assignServices")}
+                </Button>
+                <Button
+                  compact
+                  mode="outlined"
+                  disabled={isSuspended}
+                  onPress={() => {
+                    setShiftError(null);
+                    setShiftTarget(item);
+                  }}
+                  style={{ borderColor: theme.colors.outlineVariant }}
+                  testID={`add-staff-shift-${item.id}`}
+                >
+                  {t("staff.addShift")}
+                </Button>
+                <Button
+                  compact
+                  mode="outlined"
+                  disabled={isSuspended}
+                  onPress={() => {
+                    setTimeOffError(null);
+                    setTimeOffTarget(item);
+                  }}
+                  style={{ borderColor: theme.colors.outlineVariant }}
+                  testID={`add-staff-timeoff-${item.id}`}
+                >
+                  {t("staff.addTimeOff")}
+                </Button>
+              </View>
+            </Surface>
           )}
           ListEmptyComponent={<EmptyState title={t("common.noResults")} />}
         />
@@ -618,6 +630,7 @@ const styles = StyleSheet.create({
   loader: { marginTop: 40 },
   list: { paddingBottom: 24, gap: 10 },
   card: { borderRadius: 14, marginBottom: 8 },
+  staffRowCard: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8, marginBottom: 8 },
   cardBody: { gap: 8 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   flex: { flex: 1 },

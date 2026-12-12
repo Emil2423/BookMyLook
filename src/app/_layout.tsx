@@ -5,6 +5,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { I18nextProvider } from "react-i18next";
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  useFonts,
+} from "@expo-google-fonts/plus-jakarta-sans";
 import i18n from "@/i18n";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { usePushRegistration } from "@/hooks/usePushRegistration";
@@ -26,6 +33,13 @@ function PushRegistrationBridge() {
 }
 
 export default function RootLayout() {
+  useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+
   const { theme, isDark } = useAppTheme();
   const hydratePreferences = usePreferencesStore((s) => s.hydrate);
   const hydrateAuth = useAuthStore((s) => s.hydrate);

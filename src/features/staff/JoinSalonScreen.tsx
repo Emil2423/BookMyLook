@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { normalizeApiError } from "@/api/errors";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { useAuthStore } from "@/store/authStore";
+import { fontFamilies } from "@/theme/tokens";
 import { joinSalonSchema, type JoinSalonFormValues } from "./schemas";
 import { useJoinSalonMutation } from "./useStaff";
 
@@ -62,12 +63,20 @@ export function JoinSalonScreen() {
           styles.card,
           { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
         ]}
-        elevation={2}
+        elevation={0}
       >
-        <View style={[styles.badgeCircle, { backgroundColor: theme.colors.primaryContainer }]}>
-          <MaterialCommunityIcons name="key-variant" size={26} color={theme.colors.primary} />
+        <View
+          style={[
+            styles.badgeCircle,
+            {
+              backgroundColor: theme.colors.surfaceVariant,
+              borderColor: theme.colors.outlineVariant,
+            },
+          ]}
+        >
+          <MaterialCommunityIcons name="key-variant" size={22} color={theme.colors.onSurface} />
         </View>
-        <Text variant="headlineSmall" style={styles.title}>
+        <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.onSurface }]}>
           {t("staff.joinTitle")}
         </Text>
         <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -90,7 +99,7 @@ export function JoinSalonScreen() {
                 onChangeText={onChange}
                 autoCapitalize="characters"
                 mode="outlined"
-                left={<TextInput.Icon icon="ticket-confirmation-outline" />}
+                outlineStyle={styles.inputOutline}
                 testID="invite-code-input"
               />
               {errors.invite_code ? (
@@ -111,7 +120,7 @@ export function JoinSalonScreen() {
               value={value ?? ""}
               onChangeText={onChange}
               mode="outlined"
-              left={<TextInput.Icon icon="scissors-cutting" />}
+              outlineStyle={styles.inputOutline}
               testID="join-specialization-input"
             />
           )}
@@ -126,6 +135,7 @@ export function JoinSalonScreen() {
               value={value ?? ""}
               onChangeText={onChange}
               mode="outlined"
+              outlineStyle={styles.inputOutline}
               multiline
               numberOfLines={3}
               testID="join-bio-input"
@@ -137,6 +147,7 @@ export function JoinSalonScreen() {
           mode="contained"
           loading={joinMutation.isPending}
           onPress={() => void handleSubmit(onSubmit)()}
+          style={styles.btn}
           testID="join-salon-btn"
         >
           {t("staff.joinButton")}
@@ -147,6 +158,7 @@ export function JoinSalonScreen() {
           icon="refresh"
           loading={refreshing}
           onPress={() => void handleRefreshStatus()}
+          style={[styles.btn, { borderColor: theme.colors.outlineVariant }]}
           testID="refresh-staff-status-btn"
         >
           {t("staff.refreshStatus")}
@@ -158,14 +170,17 @@ export function JoinSalonScreen() {
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, padding: 16, justifyContent: "center" },
-  card: { padding: 22, borderRadius: 22, borderWidth: 1, gap: 12 },
+  card: { padding: 20, borderRadius: 16, borderWidth: 1, gap: 12 },
   badgeCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
   },
-  title: { fontWeight: "800" },
+  title: { fontFamily: fontFamilies.bold },
+  inputOutline: { borderRadius: 12 },
+  btn: { borderRadius: 12 },
 });
