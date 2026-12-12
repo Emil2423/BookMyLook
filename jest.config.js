@@ -24,5 +24,10 @@ module.exports = {
       lines: 75,
       functions: 75,
     },
+    "./src/api/": {
+      statements: 75,
+      lines: 75,
+      functions: 75,
+    },
   },
 };
