@@ -1,9 +1,11 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { darkTheme, lightTheme } from "@/theme/paperTheme";
 import { genderBadgeColors } from "@/theme/tokens";
 import { usePreferencesStore } from "@/store/preferencesStore";
 
 describe("MD3 theme and preferences store", () => {
   beforeEach(async () => {
+    await AsyncStorage.clear();
     await usePreferencesStore.getState().setThemeMode("light");
     await usePreferencesStore.getState().setLocale("en");
   });
@@ -25,8 +27,15 @@ describe("MD3 theme and preferences store", () => {
     expect(genderBadgeColors.UNISEX.background).toBe(genderBadgeColors.ALL.background);
   });
 
-  it("switches locale preference between en and az", async () => {
+  it("switches locale preference between en and az and hydrates from AsyncStorage", async () => {
+    await usePreferencesStore.getState().setThemeMode("dark");
     await usePreferencesStore.getState().setLocale("az");
+    expect(usePreferencesStore.getState().locale).toBe("az");
+
+    usePreferencesStore.setState({ themeMode: "light", locale: "en", hydrated: false });
+    await usePreferencesStore.getState().hydrate();
+    expect(usePreferencesStore.getState().hydrated).toBe(true);
+    expect(usePreferencesStore.getState().themeMode).toBe("dark");
     expect(usePreferencesStore.getState().locale).toBe("az");
   });
 });

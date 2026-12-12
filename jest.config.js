@@ -13,4 +13,16 @@ module.exports = {
     "!src/**/*.d.ts",
     "!src/app/**/_layout.tsx",
   ],
+  coverageThreshold: {
+    "./src/utils/": {
+      statements: 75,
+      lines: 75,
+      functions: 75,
+    },
+    "./src/store/": {
+      statements: 75,
+      lines: 75,
+      functions: 75,
+    },
+  },
 };
