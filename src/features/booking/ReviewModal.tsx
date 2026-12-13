@@ -47,7 +47,12 @@ function ReviewDialogBody({
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["appointments"] });
+      void queryClient.invalidateQueries({ queryKey: ["salon", appointment.salon_id] });
       void queryClient.invalidateQueries({ queryKey: ["salon", appointment.salon_id, "reviews"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["salon", appointment.salon_id, "review-summary"],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["salons"] });
       onDismiss();
     },
   });

@@ -69,7 +69,7 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
 
   const salonQuery = useSalonDetailQuery(salonId);
   const reviewsQuery = useSalonReviewsQuery(salonId);
-  const reviewSummaryQuery = useSalonReviewSummaryQuery(salonId);
+  const reviewSummaryQuery = useSalonReviewSummaryQuery(salonId, reviewsQuery.data?.length);
 
   const setSalon = useBookingDraftStore((s) => s.setSalon);
   const selectedServices = useBookingDraftStore((s) => s.selectedServices);
