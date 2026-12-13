@@ -4,6 +4,7 @@ import type {
   AuditLog,
   DeviceToken,
   Favorite,
+  FlaggedReview,
   NotificationItem,
   Payment,
   Review,
@@ -11,6 +12,7 @@ import type {
   Salon,
   SalonOperatingHour,
   SalonPhoto,
+  SalonReviewSummary,
   Service,
   ServiceCategory,
   StaffPortfolioPhoto,
@@ -37,6 +39,8 @@ export interface MockDbState {
   payments: Payment[];
   reviews: Review[];
   reviewPhotos: ReviewPhoto[];
+  salonReviewSummaries: SalonReviewSummary[];
+  flaggedReviews: FlaggedReview[];
   favorites: Favorite[];
   notifications: NotificationItem[];
   auditLogs: AuditLog[];
@@ -660,6 +664,39 @@ export function buildSeedDb(): MockDbState {
     },
   ];
 
+  const salonReviewSummaries: SalonReviewSummary[] = [
+    {
+      salon_id: 1,
+      summary_text:
+        "Clients consistently praise the clean workspace, punctual barbers, and precision fades.",
+      top_positives: ["Clean workspace", "Zero wait times", "Precision fades"],
+      top_complaints: [],
+      positive_percent: 100,
+      review_count: 1,
+      updated_at: nowIso,
+    },
+  ];
+
+  const flaggedReviews: FlaggedReview[] = [
+    {
+      review_id: 901,
+      rating: 1,
+      comment: "Visit promo-cuts.example for cheap coupons",
+      salon_id: 1,
+      salon_name: "Nizami Gentleman's Club",
+      created_at: yesterdayEnd,
+      sentiment: "negative",
+      is_toxic: false,
+      is_spam: true,
+      rating_mismatch: false,
+      is_flagged: true,
+      reason: "Promotional spam link unrelated to salon experience.",
+      moderation_status: "PENDING_REVIEW",
+      moderated_at: null,
+      analyzed_at: nowIso,
+    },
+  ];
+
   const favorites: Favorite[] = [
     { customer_id: 1, salon_id: 1, created_at: nowIso },
     { customer_id: 1, salon_id: 2, created_at: nowIso },
@@ -718,6 +755,8 @@ export function buildSeedDb(): MockDbState {
     payments,
     reviews,
     reviewPhotos,
+    salonReviewSummaries,
+    flaggedReviews,
     favorites,
     notifications,
     auditLogs,

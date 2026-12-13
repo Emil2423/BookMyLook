@@ -1,4 +1,5 @@
 import axios from "axios";
+import { adminApi } from "@/api/admin";
 import { appointmentsApi } from "@/api/appointments";
 import { authApi } from "@/api/auth";
 import { normalizeApiError } from "@/api/errors";
@@ -120,5 +121,32 @@ describe("API modules, error normalization, and unwrap helpers", () => {
     expect(unwrapList([1, 2])).toEqual([1, 2]);
     expect(unwrapList({ count: 1, next: null, previous: null, results: ["a"] })).toEqual(["a"]);
     expect(unwrapList(null as never)).toEqual([]);
+  });
+
+  it("handles AI review summary and admin flagged review endpoints", async () => {
+    const summary1 = await reviewsApi.getSalonSummary(1);
+    expect(summary1.positive_percent).toBe(100);
+    expect(summary1.top_positives.length).toBeGreaterThan(0);
+
+    const summary2 = await reviewsApi.getSalonSummary(2);
+    expect(summary2.summary_text).toBeNull();
+
+    const adminAuth = await authApi.login({
+      email: "admin@bookmylook.az",
+      password: "Password123!",
+    });
+    setMockSessionToken(adminAuth.access);
+
+    const pending = await adminApi.listFlaggedReviews("PENDING_REVIEW");
+    expect(pending.some((item) => item.review_id === 901 && item.is_spam)).toBe(true);
+
+    const moderated = await adminApi.moderateFlaggedReview(901, {
+      moderation_status: "HIDDEN",
+      note: "Spam",
+    });
+    expect(moderated.moderation_status).toBe("HIDDEN");
+
+    const hidden = await adminApi.listFlaggedReviews("HIDDEN");
+    expect(hidden.some((item) => item.review_id === 901)).toBe(true);
   });
 });

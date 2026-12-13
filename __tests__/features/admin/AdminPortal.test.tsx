@@ -148,4 +148,44 @@ describe("AdminPortal", () => {
     const { findByText: findAuditText } = await renderWithProviders(<AuditLogsScreen />);
     expect(await findAuditText(/CATEGORY_CREATED/)).toBeTruthy();
   });
+
+  it("reviews, hides, filters, and restores AI-flagged reviews in ModerationScreen", async () => {
+    const moderateReviewSpy = jest.spyOn(adminApi, "moderateFlaggedReview");
+
+    const { getByTestId, findByTestId, findByText } = await renderWithProviders(
+      <ModerationScreen />,
+    );
+
+    await fireEvent.press(getByTestId("admin-mod-tab-reviews"));
+    expect(await findByTestId("admin-flagged-review-901")).toBeTruthy();
+    expect(await findByText(/promo-cuts\.example/i)).toBeTruthy();
+    expect(await findByText(/Promotional spam link/i)).toBeTruthy();
+
+    await fireEvent.press(getByTestId("hide-review-901"));
+    await fireEvent.changeText(
+      getByTestId("moderation-reason-input"),
+      "Confirmed promotional spam",
+    );
+    await fireEvent.press(getByTestId("confirm-moderation-btn"));
+
+    await waitFor(() => {
+      expect(moderateReviewSpy).toHaveBeenCalledWith(901, {
+        moderation_status: "HIDDEN",
+        note: "Confirmed promotional spam",
+      });
+    });
+
+    await fireEvent.press(getByTestId("flagged-filter-HIDDEN"));
+    expect(await findByTestId("admin-flagged-review-901")).toBeTruthy();
+
+    await fireEvent.press(getByTestId("approve-review-901"));
+    await fireEvent.press(getByTestId("confirm-moderation-btn"));
+
+    await waitFor(() => {
+      expect(moderateReviewSpy).toHaveBeenCalledWith(901, {
+        moderation_status: "OK",
+        note: undefined,
+      });
+    });
+  });
 });

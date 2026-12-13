@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "@/api/admin";
-import type { SalonStatus } from "@/types/enums";
+import type { ReviewModerationStatus, SalonStatus } from "@/types/enums";
 import type { ServiceCategory } from "@/types/models";
 
 export function useAdminSalonsQuery(status: SalonStatus | "ALL" = "PENDING") {
@@ -106,5 +106,34 @@ export function useAuditLogsQuery() {
   return useQuery({
     queryKey: ["admin", "audit-logs"],
     queryFn: () => adminApi.getAuditLogs(),
+  });
+}
+
+export function useAdminFlaggedReviewsQuery(
+  status: ReviewModerationStatus | "ALL" = "PENDING_REVIEW",
+) {
+  return useQuery({
+    queryKey: ["admin", "flagged-reviews", status],
+    queryFn: () => adminApi.listFlaggedReviews(status),
+  });
+}
+
+export function useModerateFlaggedReviewMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      reviewId,
+      moderation_status,
+      note,
+    }: {
+      reviewId: number;
+      moderation_status: "OK" | "HIDDEN";
+      note?: string;
+    }) => adminApi.moderateFlaggedReview(reviewId, { moderation_status, note }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+      void queryClient.invalidateQueries({ queryKey: ["salon"] });
+      void queryClient.invalidateQueries({ queryKey: ["salons"] });
+    },
   });
 }

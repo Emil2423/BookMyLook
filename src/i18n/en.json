@@ -80,6 +80,16 @@
       "LUNCH": "Lunch",
       "VACATION": "Vacation",
       "DAY_OFF": "Day Off"
+    },
+    "reviewModerationStatus": {
+      "PENDING_REVIEW": "Pending Review",
+      "OK": "Visible",
+      "HIDDEN": "Hidden"
+    },
+    "reviewSentiment": {
+      "positive": "Positive",
+      "neutral": "Neutral",
+      "negative": "Negative"
     }
   },
   "auth": {
@@ -164,7 +174,12 @@
     "viewWork": "Portfolio",
     "selectedSummary": "{{count}} selected · {{duration}} · {{price}}",
     "bookNow": "Continue to Booking",
-    "selectAtLeastOne": "Select at least one service to book."
+    "selectAtLeastOne": "Select at least one service to book.",
+    "aiSummaryTitle": "AI Review Highlights",
+    "aiSummaryPositivePct": "{{percent}}% positive",
+    "aiSummaryPositives": "Praised for",
+    "aiSummaryComplaints": "Watch-outs",
+    "aiSummaryBasedOn": "Based on {{count}} verified reviews"
   },
   "booking": {
     "title": "Book Appointment",
@@ -344,8 +359,16 @@
     "moderationTitle": "Platform Moderation",
     "usersTab": "Users",
     "salonsTab": "Salons",
+    "flaggedReviewsTab": "AI Reviews",
     "suspend": "Suspend",
     "reactivate": "Reactivate",
+    "approveReview": "Keep Visible",
+    "hideReview": "Hide Review",
+    "aiReasonLabel": "AI Flag",
+    "flagToxic": "Toxic",
+    "flagSpam": "Spam",
+    "flagMismatch": "Rating mismatch",
+    "noFlaggedReviews": "No AI-flagged reviews in this queue.",
     "reasonLabel": "Moderation Reason",
     "categoriesTitle": "Service Categories",
     "addCategory": "Add Category",

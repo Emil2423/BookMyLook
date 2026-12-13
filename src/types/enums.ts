@@ -32,3 +32,7 @@ export type NotificationType =
   | "STATUS_CHANGED";
 
 export type DevicePlatform = "ANDROID" | "IOS";
+
+export type ReviewSentiment = "positive" | "neutral" | "negative";
+
+export type ReviewModerationStatus = "OK" | "PENDING_REVIEW" | "HIDDEN";

@@ -3,13 +3,18 @@ import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { fontFamilies, getStatusBadgeTone } from "@/theme/tokens";
-import type { AppointmentStatus, PaymentStatus, SalonStatus } from "@/types/enums";
+import type {
+  AppointmentStatus,
+  PaymentStatus,
+  ReviewModerationStatus,
+  SalonStatus,
+} from "@/types/enums";
 
-type StatusKind = AppointmentStatus | SalonStatus | PaymentStatus;
+type StatusKind = AppointmentStatus | SalonStatus | PaymentStatus | ReviewModerationStatus;
 
 interface StatusChipProps {
   status: StatusKind;
-  domain?: "appointment" | "salon" | "payment";
+  domain?: "appointment" | "salon" | "payment" | "reviewModeration";
 }
 
 export function StatusChip({ status, domain = "appointment" }: StatusChipProps) {
@@ -21,7 +26,9 @@ export function StatusChip({ status, domain = "appointment" }: StatusChipProps) 
       ? `enums.salonStatus.${status}`
       : domain === "payment"
         ? `enums.paymentStatus.${status}`
-        : `enums.appointmentStatus.${status}`;
+        : domain === "reviewModeration"
+          ? `enums.reviewModerationStatus.${status}`
+          : `enums.appointmentStatus.${status}`;
 
   return (
     <View style={[styles.pill, { backgroundColor: tone.background, borderColor: tone.border }]}>

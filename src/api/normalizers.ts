@@ -1,16 +1,22 @@
 import { API_ORIGIN } from "@/api/client";
-import type { AppointmentStatus } from "@/types/enums";
+import type {
+  AppointmentStatus,
+  ReviewModerationStatus,
+  ReviewSentiment,
+} from "@/types/enums";
 import type {
   Appointment,
   AppointmentServiceItem,
   AuditLog,
   Favorite,
+  FlaggedReview,
   OwnerAnalytics,
   Payment,
   Review,
   Salon,
   SalonOperatingHour,
   SalonPhoto,
+  SalonReviewSummary,
   Service,
   StaffPortfolioPhoto,
   StaffProfile,
@@ -509,5 +515,56 @@ export function normalizeAuditLog(raw: Record<string, unknown>): AuditLog {
         ? (raw.details as Record<string, unknown>)
         : {},
     created_at: String(raw.created_at ?? ""),
+  };
+}
+
+function toStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => String(item ?? "").trim()).filter(Boolean);
+}
+
+export function normalizeSalonReviewSummary(raw: Record<string, unknown>): SalonReviewSummary {
+  const pctRaw = raw.positive_percent;
+  const positivePercent =
+    typeof pctRaw === "number" && Number.isFinite(pctRaw) ? pctRaw : null;
+
+  return {
+    salon_id: Number(raw.salon_id ?? 0),
+    summary_text:
+      typeof raw.summary_text === "string" && raw.summary_text.trim()
+        ? raw.summary_text.trim()
+        : null,
+    top_positives: toStringList(raw.top_positives),
+    top_complaints: toStringList(raw.top_complaints),
+    positive_percent: positivePercent,
+    review_count: Number(raw.review_count ?? 0),
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : null,
+  };
+}
+
+export function normalizeFlaggedReview(raw: Record<string, unknown>): FlaggedReview {
+  const sentimentRaw = String(raw.sentiment ?? "neutral").toLowerCase();
+  const sentiment: ReviewSentiment =
+    sentimentRaw === "positive" || sentimentRaw === "negative" ? sentimentRaw : "neutral";
+  const statusRaw = String(raw.moderation_status ?? "PENDING_REVIEW").toUpperCase();
+  const moderationStatus: ReviewModerationStatus =
+    statusRaw === "OK" || statusRaw === "HIDDEN" ? statusRaw : "PENDING_REVIEW";
+
+  return {
+    review_id: Number(raw.review_id ?? 0),
+    rating: Number(raw.rating ?? 0),
+    comment: String(raw.comment ?? ""),
+    salon_id: Number(raw.salon_id ?? 0),
+    salon_name: String(raw.salon_name ?? ""),
+    created_at: String(raw.created_at ?? ""),
+    sentiment,
+    is_toxic: Boolean(raw.is_toxic),
+    is_spam: Boolean(raw.is_spam),
+    rating_mismatch: Boolean(raw.rating_mismatch),
+    is_flagged: raw.is_flagged !== undefined ? Boolean(raw.is_flagged) : true,
+    reason: String(raw.reason ?? ""),
+    moderation_status: moderationStatus,
+    moderated_at: typeof raw.moderated_at === "string" ? raw.moderated_at : null,
+    analyzed_at: String(raw.analyzed_at ?? ""),
   };
 }

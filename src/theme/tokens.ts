@@ -1,5 +1,11 @@
 import { Platform } from "react-native";
-import type { AppointmentStatus, GenderApplicability, GenderType, SalonStatus } from "@/types/enums";
+import type {
+  AppointmentStatus,
+  GenderApplicability,
+  GenderType,
+  ReviewModerationStatus,
+  SalonStatus,
+} from "@/types/enums";
 
 export const fontFamilies = {
   regular: "PlusJakartaSans_400Regular",
@@ -99,33 +105,45 @@ export const genderBadgeColorsDark: Record<GenderType | GenderApplicability, Bad
   ALL: { background: "#122B28", text: "#5EEAD4", border: "#214D48" },
 };
 
-export const statusBadgeColors: Record<AppointmentStatus | SalonStatus | "PAID" | "UNPAID", BadgeTone> = {
+export const statusBadgeColors: Record<
+  AppointmentStatus | SalonStatus | ReviewModerationStatus | "PAID" | "UNPAID",
+  BadgeTone
+> = {
   PENDING: { background: "#FFFBEB", text: "#B45309", border: "#FDE68A" },
+  PENDING_REVIEW: { background: "#FFFBEB", text: "#B45309", border: "#FDE68A" },
   CONFIRMED: { background: "#EFF6FF", text: "#1D4ED8", border: "#BFDBFE" },
   IN_PROGRESS: { background: "#F4F4F5", text: "#0F0F10", border: "#D4D4D8" },
   COMPLETED: { background: "#ECFDF5", text: "#047857", border: "#A7F3D0" },
   APPROVED: { background: "#ECFDF5", text: "#047857", border: "#A7F3D0" },
+  OK: { background: "#ECFDF5", text: "#047857", border: "#A7F3D0" },
   PAID: { background: "#ECFDF5", text: "#047857", border: "#A7F3D0" },
   UNPAID: { background: "#FFFBEB", text: "#B45309", border: "#FDE68A" },
   CHANGES_REQUESTED: { background: "#FFFBEB", text: "#B45309", border: "#FDE68A" },
   CANCELLED: { background: "#FEF2F2", text: "#B91C1C", border: "#FECACA" },
   REJECTED: { background: "#FEF2F2", text: "#B91C1C", border: "#FECACA" },
   SUSPENDED: { background: "#FEF2F2", text: "#B91C1C", border: "#FECACA" },
+  HIDDEN: { background: "#FEF2F2", text: "#B91C1C", border: "#FECACA" },
   NO_SHOW: { background: "#F4F4F5", text: "#52525B", border: "#E4E4E7" },
 };
 
-export const statusBadgeColorsDark: Record<AppointmentStatus | SalonStatus | "PAID" | "UNPAID", BadgeTone> = {
+export const statusBadgeColorsDark: Record<
+  AppointmentStatus | SalonStatus | ReviewModerationStatus | "PAID" | "UNPAID",
+  BadgeTone
+> = {
   PENDING: { background: "#2E1D07", text: "#FCD34D", border: "#66400F" },
+  PENDING_REVIEW: { background: "#2E1D07", text: "#FCD34D", border: "#66400F" },
   CONFIRMED: { background: "#0F1E3A", text: "#93C5FD", border: "#1E3A6E" },
   IN_PROGRESS: { background: "#27272A", text: "#FAFAFA", border: "#3F3F46" },
   COMPLETED: { background: "#06281E", text: "#6EE7B7", border: "#115E48" },
   APPROVED: { background: "#06281E", text: "#6EE7B7", border: "#115E48" },
+  OK: { background: "#06281E", text: "#6EE7B7", border: "#115E48" },
   PAID: { background: "#06281E", text: "#6EE7B7", border: "#115E48" },
   UNPAID: { background: "#2E1D07", text: "#FCD34D", border: "#66400F" },
   CHANGES_REQUESTED: { background: "#2E1D07", text: "#FCD34D", border: "#66400F" },
   CANCELLED: { background: "#2F1010", text: "#FCA5A5", border: "#6B2222" },
   REJECTED: { background: "#2F1010", text: "#FCA5A5", border: "#6B2222" },
   SUSPENDED: { background: "#2F1010", text: "#FCA5A5", border: "#6B2222" },
+  HIDDEN: { background: "#2F1010", text: "#FCA5A5", border: "#6B2222" },
   NO_SHOW: { background: "#222226", text: "#A1A1AA", border: "#3F3F46" },
 };
 
@@ -137,7 +155,7 @@ export function getGenderBadgeTone(
 }
 
 export function getStatusBadgeTone(
-  status: AppointmentStatus | SalonStatus | "PAID" | "UNPAID",
+  status: AppointmentStatus | SalonStatus | ReviewModerationStatus | "PAID" | "UNPAID",
   isDark = false,
 ): BadgeTone {
   return isDark ? statusBadgeColorsDark[status] : statusBadgeColors[status];

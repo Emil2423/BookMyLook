@@ -4,6 +4,7 @@ import { fireEvent, waitFor } from "@testing-library/react-native";
 import { SalonProfileScreen } from "@/features/salons/SalonProfileScreen";
 import { resetMockDb } from "@/api/mock/db";
 import { authApi } from "@/api/auth";
+import { reviewsApi } from "@/api/reviews";
 import { setMockSessionToken } from "@/api/mock/adapter";
 import { mockRouter } from "../../../jest.setup";
 import { renderWithProviders } from "../../test-utils";
@@ -19,12 +20,16 @@ describe("SalonProfileScreen", () => {
     jest.clearAllMocks();
   });
 
-  it("displays salon hours, services, staff portfolios, reviews, and computes booking CTA totals", async () => {
-    const { getByTestId, findByText, getByText } = await renderWithProviders(
+  it("displays salon hours, services, staff portfolios, reviews, AI highlights, and computes booking CTA totals", async () => {
+    const { getByTestId, findByTestId, findByText, getByText } = await renderWithProviders(
       <SalonProfileScreen salonId={1} />,
     );
 
     expect(await findByText("Nizami Gentleman's Club")).toBeTruthy();
+    expect(await findByTestId("ai-review-summary-card")).toBeTruthy();
+    expect(getByText(/Clients consistently praise the clean workspace/i)).toBeTruthy();
+    expect(getByText("100% positive")).toBeTruthy();
+    expect(getByText("Precision fades")).toBeTruthy();
     expect(getByText("Signature Fade & Style")).toBeTruthy();
     expect(getByText("Royal Hot Towel Beard Trim")).toBeTruthy();
     expect(getByText("Rashad Aliyev")).toBeTruthy();
@@ -75,5 +80,18 @@ describe("SalonProfileScreen", () => {
     } finally {
       scrollToSpy.mockRestore();
     }
+  });
+
+  it("hides the AI summary card when a salon has no generated review summary yet", async () => {
+    const summarySpy = jest.spyOn(reviewsApi, "getSalonSummary");
+    const { findByText, queryByTestId } = await renderWithProviders(
+      <SalonProfileScreen salonId={2} />,
+    );
+
+    expect(await findByText("Ganjlik Silk & Beauty Studio")).toBeTruthy();
+    await waitFor(() => {
+      expect(summarySpy).toHaveBeenCalledWith(2);
+    });
+    expect(queryByTestId("ai-review-summary-card")).toBeNull();
   });
 });
