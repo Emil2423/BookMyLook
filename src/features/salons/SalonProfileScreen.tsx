@@ -39,8 +39,13 @@ import type { StaffProfile } from "@/types/models";
 import { toNumber } from "@/utils/booking";
 import { formatDuration, formatPrice } from "@/utils/format";
 import { openExternalMaps } from "@/utils/maps";
+import { AiReviewSummaryCard } from "./AiReviewSummaryCard";
 import { StaffPortfolioModal } from "./StaffPortfolioModal";
-import { useSalonDetailQuery, useSalonReviewsQuery } from "./useSalons";
+import {
+  useSalonDetailQuery,
+  useSalonReviewSummaryQuery,
+  useSalonReviewsQuery,
+} from "./useSalons";
 
 interface SalonProfileScreenProps {
   salonId: number;
@@ -64,6 +69,7 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
 
   const salonQuery = useSalonDetailQuery(salonId);
   const reviewsQuery = useSalonReviewsQuery(salonId);
+  const reviewSummaryQuery = useSalonReviewSummaryQuery(salonId);
 
   const setSalon = useBookingDraftStore((s) => s.setSalon);
   const selectedServices = useBookingDraftStore((s) => s.selectedServices);
@@ -533,6 +539,7 @@ export function SalonProfileScreen({ salonId }: SalonProfileScreenProps) {
             <FadeSlideIn delay={190} distance={12}>
               <View style={styles.section}>
                 <SectionHeader title={t("salon.reviews")} />
+                <AiReviewSummaryCard summary={reviewSummaryQuery.data} />
                 {reviews.length === 0 ? (
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
                     {t("salon.noReviews")}

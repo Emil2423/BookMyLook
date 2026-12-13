@@ -35,6 +35,15 @@ export function useSalonReviewsQuery(salonId: number) {
   });
 }
 
+export function useSalonReviewSummaryQuery(salonId: number) {
+  return useQuery({
+    queryKey: ["salon", salonId, "review-summary"],
+    queryFn: () => reviewsApi.getSalonSummary(salonId),
+    enabled: salonId > 0,
+    retry: false,
+  });
+}
+
 export function useFavoritesQuery(enabled = true) {
   return useQuery({
     queryKey: ["favorites"],

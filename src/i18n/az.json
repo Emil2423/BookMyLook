@@ -80,6 +80,16 @@
       "LUNCH": "Nahar",
       "VACATION": "Məzuniyyət",
       "DAY_OFF": "İstirahət günü"
+    },
+    "reviewModerationStatus": {
+      "PENDING_REVIEW": "Yoxlama gözləyir",
+      "OK": "Görünür",
+      "HIDDEN": "Gizlədilib"
+    },
+    "reviewSentiment": {
+      "positive": "Müsbət",
+      "neutral": "Neytral",
+      "negative": "Mənfi"
     }
   },
   "auth": {
@@ -164,7 +174,12 @@
     "viewWork": "Portfolio",
     "selectedSummary": "{{count}} seçildi · {{duration}} · {{price}}",
     "bookNow": "Randevuya davam et",
-    "selectAtLeastOne": "Randevu üçün ən azı bir xidmət seçin."
+    "selectAtLeastOne": "Randevu üçün ən azı bir xidmət seçin.",
+    "aiSummaryTitle": "AI Rəy Xülasəsi",
+    "aiSummaryPositivePct": "{{percent}}% müsbət",
+    "aiSummaryPositives": "Üstünlüklər",
+    "aiSummaryComplaints": "Qeyd olunan iradlar",
+    "aiSummaryBasedOn": "{{count}} təsdiqlənmiş rəy əsasında"
   },
   "booking": {
     "title": "Randevu al",
@@ -344,8 +359,16 @@
     "moderationTitle": "Platforma Moderasiyası",
     "usersTab": "İstifadəçilər",
     "salonsTab": "Salonlar",
+    "flaggedReviewsTab": "AI Rəylər",
     "suspend": "Dayandır",
     "reactivate": "Aktivləşdir",
+    "approveReview": "Görünən saxla",
+    "hideReview": "Rəyi gizlət",
+    "aiReasonLabel": "AI səbəbi",
+    "flagToxic": "Toksik",
+    "flagSpam": "Spam",
+    "flagMismatch": "Reytinq uyğunsuzluğu",
+    "noFlaggedReviews": "Bu növbədə AI tərəfindən işarələnmiş rəy yoxdur.",
     "reasonLabel": "Moderasiya səbəbi",
     "categoriesTitle": "Xidmət Kateqoriyaları",
     "addCategory": "Kateqoriya əlavə et",

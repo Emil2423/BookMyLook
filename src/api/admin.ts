@@ -1,7 +1,14 @@
-import type { SalonStatus } from "@/types/enums";
-import type { AuditLog, PaginatedResponse, Salon, ServiceCategory, User } from "@/types/models";
+import type { ReviewModerationStatus, SalonStatus } from "@/types/enums";
+import type {
+  AuditLog,
+  FlaggedReview,
+  PaginatedResponse,
+  Salon,
+  ServiceCategory,
+  User,
+} from "@/types/models";
 import { apiClient } from "./client";
-import { normalizeAuditLog, normalizeSalon } from "./normalizers";
+import { normalizeAuditLog, normalizeFlaggedReview, normalizeSalon } from "./normalizers";
 import { unwrapList } from "./unwrap";
 
 export const adminApi = {
@@ -74,5 +81,27 @@ export const adminApi = {
 
   async deleteCategory(categoryId: number): Promise<void> {
     await apiClient.delete(`/admin/categories/${categoryId}/`);
+  },
+
+  async listFlaggedReviews(
+    status: ReviewModerationStatus | "ALL" = "PENDING_REVIEW",
+  ): Promise<FlaggedReview[]> {
+    const { data } = await apiClient.get<
+      Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+    >("/ai/admin/flagged-reviews/", {
+      params: { status },
+    });
+    return unwrapList(data).map(normalizeFlaggedReview);
+  },
+
+  async moderateFlaggedReview(
+    reviewId: number,
+    payload: { moderation_status: "OK" | "HIDDEN"; note?: string },
+  ): Promise<FlaggedReview> {
+    const { data } = await apiClient.patch<Record<string, unknown>>(
+      `/ai/admin/flagged-reviews/${reviewId}/`,
+      payload,
+    );
+    return normalizeFlaggedReview(data);
   },
 };

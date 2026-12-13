@@ -6,6 +6,8 @@ import type {
   NotificationType,
   PaymentMethod,
   PaymentStatus,
+  ReviewModerationStatus,
+  ReviewSentiment,
   SalonStatus,
   TimeOffType,
   UserRole,
@@ -204,6 +206,34 @@ export interface Review {
   comment: string;
   created_at: string;
   photos: ReviewPhoto[];
+}
+
+export interface SalonReviewSummary {
+  salon_id: number;
+  summary_text: string | null;
+  top_positives: string[];
+  top_complaints: string[];
+  positive_percent: number | null;
+  review_count: number;
+  updated_at: string | null;
+}
+
+export interface FlaggedReview {
+  review_id: number;
+  rating: number;
+  comment: string;
+  salon_id: number;
+  salon_name: string;
+  created_at: string;
+  sentiment: ReviewSentiment;
+  is_toxic: boolean;
+  is_spam: boolean;
+  rating_mismatch: boolean;
+  is_flagged: boolean;
+  reason: string;
+  moderation_status: ReviewModerationStatus;
+  moderated_at: string | null;
+  analyzed_at: string;
 }
 
 export interface Favorite {

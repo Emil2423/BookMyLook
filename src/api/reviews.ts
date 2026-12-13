@@ -1,6 +1,6 @@
-import type { PaginatedResponse, Review, ReviewPayload } from "@/types/models";
+import type { PaginatedResponse, Review, ReviewPayload, SalonReviewSummary } from "@/types/models";
 import { apiClient } from "./client";
-import { normalizeReview } from "./normalizers";
+import { normalizeReview, normalizeSalonReviewSummary } from "./normalizers";
 import { unwrapList } from "./unwrap";
 
 export const reviewsApi = {
@@ -9,6 +9,13 @@ export const reviewsApi = {
       Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
     >(`/salons/${salonId}/reviews/`);
     return unwrapList(data).map(normalizeReview);
+  },
+
+  async getSalonSummary(salonId: number): Promise<SalonReviewSummary> {
+    const { data } = await apiClient.get<Record<string, unknown>>(
+      `/ai/salons/${salonId}/review-summary/`,
+    );
+    return normalizeSalonReviewSummary(data);
   },
 
   async create(payload: ReviewPayload): Promise<Review> {

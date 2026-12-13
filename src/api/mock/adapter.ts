@@ -1933,5 +1933,71 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     }
   }
 
+  const aiSalonSummaryMatch = path.match(/^\/ai\/salons\/(\d+)\/review-summary\/$/);
+  if (method === "GET" && aiSalonSummaryMatch) {
+    const salonId = Number(aiSalonSummaryMatch[1]);
+    const salon = db.salons.find((s) => s.id === salonId && s.status === "APPROVED");
+    if (!salon) makeHttpError(config, 404, "Salon not found.");
+
+    const existing = db.salonReviewSummaries.find((s) => s.salon_id === salonId);
+    if (!existing) {
+      return makeResponse(config, 200, {
+        salon_id: salonId,
+        summary_text: null,
+        top_positives: [],
+        top_complaints: [],
+        positive_percent: null,
+        review_count: 0,
+        updated_at: null,
+      });
+    }
+    return makeResponse(config, 200, existing);
+  }
+
+  if (method === "GET" && path === "/ai/admin/flagged-reviews/") {
+    const actor = requireUser(config);
+    if (normalizeRole(actor.role) !== "ADMIN") {
+      makeHttpError(config, 403, "Admin role required.");
+    }
+    const statusParam = (query.get("status") ?? "PENDING_REVIEW").trim().toUpperCase();
+    if (!["PENDING_REVIEW", "OK", "HIDDEN", "ALL"].includes(statusParam)) {
+      makeHttpError(config, 400, {
+        status: ["status must be PENDING_REVIEW, OK, HIDDEN, or ALL."],
+      });
+    }
+    const filtered =
+      statusParam === "ALL"
+        ? db.flaggedReviews
+        : db.flaggedReviews.filter((item) => item.moderation_status === statusParam);
+    return makeResponse(config, 200, filtered);
+  }
+
+  const aiModerateReviewMatch = path.match(/^\/ai\/admin\/flagged-reviews\/(\d+)\/$/);
+  if (method === "PATCH" && aiModerateReviewMatch) {
+    const actor = requireUser(config);
+    if (normalizeRole(actor.role) !== "ADMIN") {
+      makeHttpError(config, 403, "Admin role required.");
+    }
+    const reviewId = Number(aiModerateReviewMatch[1]);
+    const item = db.flaggedReviews.find((r) => r.review_id === reviewId);
+    if (!item) makeHttpError(config, 404, "Review analysis not found.");
+
+    const nextStatus = String(body.moderation_status ?? "").toUpperCase();
+    if (nextStatus !== "OK" && nextStatus !== "HIDDEN") {
+      makeHttpError(config, 400, {
+        moderation_status: ["moderation_status must be OK or HIDDEN."],
+      });
+    }
+    const prevStatus = item.moderation_status;
+    item.moderation_status = nextStatus;
+    item.moderated_at = new Date().toISOString();
+    recordAudit(actor, "REVIEW_MODERATED", "REVIEW", reviewId, {
+      from: prevStatus,
+      to: nextStatus,
+      note: typeof body.note === "string" ? body.note : "",
+    });
+    return makeResponse(config, 200, item);
+  }
+
   makeHttpError(config, 404, `Mock route not implemented: ${method} ${path}`);
 };
