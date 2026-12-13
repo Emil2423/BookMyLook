@@ -3,6 +3,7 @@ import { favoritesApi } from "@/api/favorites";
 import { notificationsApi } from "@/api/notifications";
 import { reviewsApi } from "@/api/reviews";
 import { salonsApi } from "@/api/salons";
+import { IS_TEST_ENV } from "@/components/motion";
 import type { Favorite, Salon, SalonFilterParams } from "@/types/models";
 
 export function useCategoriesQuery() {
@@ -35,12 +36,18 @@ export function useSalonReviewsQuery(salonId: number) {
   });
 }
 
-export function useSalonReviewSummaryQuery(salonId: number) {
+export function useSalonReviewSummaryQuery(salonId: number, expectedReviewCount?: number) {
   return useQuery({
     queryKey: ["salon", salonId, "review-summary"],
     queryFn: () => reviewsApi.getSalonSummary(salonId),
     enabled: salonId > 0,
+    staleTime: 0,
     retry: false,
+    refetchInterval: (query) => {
+      if (IS_TEST_ENV) return false;
+      if (expectedReviewCount === undefined || expectedReviewCount <= 0) return false;
+      return (query.state.data?.review_count ?? 0) !== expectedReviewCount ? 4000 : false;
+    },
   });
 }
 
