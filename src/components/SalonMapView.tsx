@@ -1,8 +1,11 @@
 import React from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Platform, StyleSheet, TouchableOpacity, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
-import { Button, Text, useTheme } from "react-native-paper";
+import Constants from "expo-constants";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Button, Surface, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
+import { IS_TEST_ENV } from "@/components/motion";
 import { fontFamilies } from "@/theme/tokens";
 import type { Salon } from "@/types/models";
 import { toNumber } from "@/utils/booking";
@@ -20,6 +23,12 @@ export function SalonMapView({ salons, onSelectSalon }: SalonMapViewProps) {
   const withCoords = salons.filter((s) => s.latitude !== null && s.longitude !== null);
   const first = withCoords[0];
 
+  const canRenderNativeMap =
+    IS_TEST_ENV ||
+    Platform.OS !== "android" ||
+    Constants.appOwnership === "expo" ||
+    Boolean(Constants.expoConfig?.android?.config?.googleMaps?.apiKey);
+
   const initialRegion = {
     latitude: first ? toNumber(first.latitude) : 40.3777,
     longitude: first ? toNumber(first.longitude) : 49.8519,
@@ -29,22 +38,46 @@ export function SalonMapView({ salons, onSelectSalon }: SalonMapViewProps) {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.mapWrap, { borderColor: theme.colors.outlineVariant }]}>
-        <MapView style={styles.map} initialRegion={initialRegion}>
-          {withCoords.map((salon) => (
-            <Marker
-              key={salon.id}
-              coordinate={{
-                latitude: toNumber(salon.latitude),
-                longitude: toNumber(salon.longitude),
-              }}
-              title={salon.name}
-              description={salon.address}
-              onCalloutPress={() => onSelectSalon(salon.id)}
+      {canRenderNativeMap ? (
+        <View style={[styles.mapWrap, { borderColor: theme.colors.outlineVariant }]}>
+          <MapView style={styles.map} initialRegion={initialRegion}>
+            {withCoords.map((salon) => (
+              <Marker
+                key={salon.id}
+                coordinate={{
+                  latitude: toNumber(salon.latitude),
+                  longitude: toNumber(salon.longitude),
+                }}
+                title={salon.name}
+                description={salon.address}
+                onCalloutPress={() => onSelectSalon(salon.id)}
+              />
+            ))}
+          </MapView>
+        </View>
+      ) : (
+        <Surface
+          style={[
+            styles.fallbackCard,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+          ]}
+          elevation={0}
+        >
+          <View style={[styles.pinBadge, { backgroundColor: theme.colors.secondaryContainer }]}>
+            <MaterialCommunityIcons
+              name="map-marker-radius-outline"
+              size={24}
+              color={theme.colors.secondary}
             />
-          ))}
-        </MapView>
-      </View>
+          </View>
+          <Text variant="titleSmall" style={[styles.pinName, { color: theme.colors.onSurface }]}>
+            {t("explore.mapView")} ({withCoords.length})
+          </Text>
+          <Text variant="bodySmall" style={[styles.hint, { color: theme.colors.onSurfaceVariant }]}>
+            {t("explore.mapFallbackHint")}
+          </Text>
+        </Surface>
+      )}
 
       <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant, marginVertical: 10 }}>
         {t("explore.mapFallbackHint")}
@@ -91,6 +124,22 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   mapWrap: { height: 240, borderRadius: 16, overflow: "hidden", borderWidth: 1 },
   map: { flex: 1 },
+  fallbackCard: {
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: "center",
+    gap: 6,
+  },
+  pinBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  hint: { textAlign: "center" },
   pinRow: {
     flexDirection: "row",
     alignItems: "center",
