@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 import { authApi } from "@/api/auth";
@@ -26,15 +28,34 @@ interface AuthState {
   hydrate: () => Promise<void>;
 }
 
+async function readSecure(key: string): Promise<string | null> {
+  try {
+    if (Platform.OS === "web") {
+      return await AsyncStorage.getItem(key);
+    }
+    return await SecureStore.getItemAsync(key);
+  } catch {
+    return null;
+  }
+}
+
 async function persistSecure(key: string, value: string | null): Promise<void> {
   try {
+    if (Platform.OS === "web") {
+      if (value === null) {
+        await AsyncStorage.removeItem(key);
+      } else {
+        await AsyncStorage.setItem(key, value);
+      }
+      return;
+    }
     if (value === null) {
       await SecureStore.deleteItemAsync(key);
     } else {
       await SecureStore.setItemAsync(key, value);
     }
   } catch {
-    // Web or constrained environments may not persist SecureStore
+    // Web or constrained environments may not persist storage
   }
 }
 
@@ -126,9 +147,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   hydrate: async () => {
     try {
       const [access, refresh, cachedUserRaw] = await Promise.all([
-        SecureStore.getItemAsync(ACCESS_TOKEN_KEY),
-        SecureStore.getItemAsync(REFRESH_TOKEN_KEY),
-        SecureStore.getItemAsync(USER_CACHE_KEY),
+        readSecure(ACCESS_TOKEN_KEY),
+        readSecure(REFRESH_TOKEN_KEY),
+        readSecure(USER_CACHE_KEY),
       ]);
 
       if (!access || !refresh) {
