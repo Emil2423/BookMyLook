@@ -4,7 +4,7 @@ const expoConfig = require("eslint-config-expo/flat");
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ["dist/*", "coverage/*", ".expo/*", "node_modules/*"],
+    ignores: ["dist/*", "web-build/*", "coverage/*", ".expo/*", "node_modules/*"],
   },
   {
     files: ["__tests__/**/*.{ts,tsx}", "jest.setup.ts"],

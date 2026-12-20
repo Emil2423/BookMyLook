@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { useAuthStore } from "@/store/authStore";
 import { authApi } from "@/api/auth";
@@ -135,5 +137,51 @@ describe("useAuthStore", () => {
     expect(state.isAuthenticated).toBe(false);
     expect(state.accessToken).toBeNull();
     expect(state.user).toBeNull();
+  });
+
+  it("uses AsyncStorage for session persistence and hydration on web", async () => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(Platform, "OS");
+    Object.defineProperty(Platform, "OS", { value: "web", configurable: true });
+    try {
+      await AsyncStorage.clear();
+      const loginRes = await authApi.login({
+        email: "customer@bookmylook.az",
+        password: "Password123!",
+      });
+
+      await useAuthStore.getState().setSession(loginRes);
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        "bookmylook_access_token",
+        loginRes.access,
+      );
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        "bookmylook_refresh_token",
+        loginRes.refresh,
+      );
+      expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+
+      useAuthStore.setState({
+        user: null,
+        role: null,
+        accessToken: null,
+        refreshToken: null,
+        isAuthenticated: false,
+        isHydrated: false,
+      });
+
+      await useAuthStore.getState().hydrate();
+      const state = useAuthStore.getState();
+      expect(state.isHydrated).toBe(true);
+      expect(state.isAuthenticated).toBe(true);
+      expect(state.user?.email).toBe("customer@bookmylook.az");
+      expect(AsyncStorage.getItem).toHaveBeenCalledWith("bookmylook_access_token");
+
+      await useAuthStore.getState().clearSession();
+      expect(AsyncStorage.removeItem).toHaveBeenCalledWith("bookmylook_access_token");
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(Platform, "OS", originalDescriptor);
+      }
+    }
   });
 });
