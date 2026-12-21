@@ -11,7 +11,6 @@
 - **Course:** IT Project Management
 - **Version:** 2.1.0
 - **Date:** December 2026
-- **Revision Note:** `v2.1.0` adds AI Review Insights & Automated Moderation requirements (`FR-23`–`FR-25`, `NFR-10`), updates system architecture and interface definitions for the `ai_insights` module and Google Gemini API integration, and documents Expo Web deployment support.
 
 ---
 
@@ -126,7 +125,7 @@ BookMyLook is a distributed, multi-tenant mobile, web, and backend reservation s
 | **NFR-04** | Concurrency & Integrity | PostgreSQL must maintain strict ACID transaction properties. The appointment booking service in Django must execute within `transaction.atomic()` and employ PostgreSQL row-level pessimistic locking (`select_for_update()` generating `SELECT ... FOR UPDATE`) and/or PostgreSQL exclusion constraints to guarantee zero double-bookings. |
 | **NFR-05** | Usability & UX | The React Native (Expo) application must follow Material Design 3 guidelines (via React Native Paper). First-time users shall be able to search and complete a salon booking within 4 steps without requiring a user manual. The UI must support both Dark and Light themes and clearly differentiate services for Men, Women, and Unisex. |
 | **NFR-06** | Scalability & Maintainability | The backend architecture shall follow modular Django App & Layered Service Architecture principles (`ViewSet / Serializer -> Service -> ORM Model`) with automated OpenAPI/Swagger documentation (`drf-spectacular`) to enable horizontal scaling behind a reverse proxy or load balancer and smooth future migration to microservices. |
-| **NFR-07** | Portability & Compatibility | The cross-platform client shall support Android OS devices running Android 8.0 (API Level 26) through Android 15 (API Level 35), iOS devices running iOS 13.4 and higher across screen sizes from 5-inch phones to 10-inch tablets, and modern desktop/mobile web browsers via Expo Web (deployed on GitHub Pages with `AsyncStorage` session persistence). |
+| **NFR-07** | Portability & Compatibility | The cross-platform client shall support Android OS devices running Android 8.0 (API Level 26) through Android 15 (API Level 35), iOS devices running iOS 13.4 and higher across screen sizes from 5-inch phones to 10-inch tablets, and modern desktop/mobile web browsers via Expo Web. |
 | **NFR-08** | Data Privacy & Compliance | The system shall enforce data minimization, storing only essential customer identification data (name, email, phone number) and location coordinates while actively in use. No payment card or banking data shall ever be requested or stored. |
 | **NFR-09** | Localization & Accessibility | The client shall externalize all UI strings via structured JSON locale files (`en.json`, `az.json`) managed by `i18next` / `react-i18next` to support multi-language localization (Azerbaijani and English) and respect OS-level dynamic font scaling for accessibility. |
 | **NFR-10** | AI Reliability & Safety | External Google Gemini API calls shall execute asynchronously in background threads with bounded timeouts (`60s`) and retry handling so review submission never fails due to LLM latency or outages. Prompt inputs shall strip delimiter-injection tags (e.g., `<review>`), responses shall undergo strict JSON schema validation, and only review text plus star rating (no user PII) shall be transmitted to the LLM. |
@@ -180,7 +179,7 @@ BookMyLook is a distributed, multi-tenant mobile, web, and backend reservation s
 
 - **Third-Party API Availability:** The system depends on the uninterrupted uptime of Expo Push Service, Firebase Cloud Messaging (FCM), Apple Push Notification service (APNs), cloud object storage, and geolocation/maps APIs.
 - **AI LLM Provider (Google Gemini API):** AI review classification and summarization depend on the availability of the Google Gemini API and a valid `GEMINI_API_KEY` environment variable. Core booking, review submission, and salon browsing workflows continue uninterrupted if the AI provider is unavailable or unconfigured.
-- **Client Runtime & Build Tooling:** The application relies on the React Native & Expo SDK targeting Android SDK 26+, iOS 13.4+, and modern web browsers via Expo Web (GitHub Pages).
+- **Client Runtime & Build Tooling:** The application relies on the React Native & Expo SDK targeting Android SDK 26+, iOS 13.4+, and modern web browsers via Expo Web.
 - **Backend & Database Hosting Provider:** Continuous managed cloud PaaS availability for the Django/DRF API server and cloud-hosted PostgreSQL 15+ database instance.
 
 ---
@@ -189,7 +188,7 @@ BookMyLook is a distributed, multi-tenant mobile, web, and backend reservation s
 
 ### Appendix Notes
 
-- **Future Scope — AI Hairstyle & Beard Preview:** Separate from the implemented text-based **AI Review Insights & Moderation** features (`FR-23`–`FR-25`), future versions can integrate an augmented reality (AR) or AI face-filter tool allowing men and women to visualize haircuts before booking.
+- **Future Scope — AI Hairstyle & Beard Preview:** Future versions can integrate an augmented reality (AR) or AI face-filter tool allowing men and women to visualize haircuts and beard styles before booking.
 - **Dynamic Surge Pricing & Loyalty Points:** Future releases may introduce loyalty reward points, referral discounts, and dynamic pricing during peak salon hours.
 
 ---
