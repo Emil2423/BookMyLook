@@ -19,6 +19,8 @@ This document defines the canonical API contract between the **BookMyLook Expo/R
 - `PaymentStatus`: `"UNPAID" | "PAID"` (`UNPAID` at creation; in-person settlement only at salon counter)
 - `PaymentMethod`: `"CASH" | "CARD_AT_POS"` (zero online card/CVV collection anywhere)
 - `TimeOffType`: `"BREAK" | "LUNCH" | "VACATION" | "DAY_OFF"`
+- `ReviewSentiment`: `"positive" | "neutral" | "negative"`
+- `ReviewModerationStatus`: `"OK" | "PENDING_REVIEW" | "HIDDEN"`
 
 ### Key Workflow Rules
 1. **Initial Booking Status (`POST /appointments/`):** Bookings start in `PENDING` status while immediately reserving/locking the specialist slot (`409 Conflict` on double-booking collision). Salon Staff or the Salon Owner confirm (`CONFIRMED`) or decline (`CANCELLED`) the request.
@@ -137,3 +139,15 @@ Mutations below return `403 Forbidden` when the target salon has `status === "SU
 | `POST` | `/admin/categories/` | `{ name, description?, is_active? }` | `ServiceCategory` |
 | `PATCH` | `/admin/categories/{id}/` | Partial category | `ServiceCategory` |
 | `DELETE` | `/admin/categories/{id}/` | JSON | `204 No Content` |
+
+---
+
+## 8. AI Review Insights & Moderation (`/ai/...`)
+
+Powered by the backend `ai_insights` app using **Google Gemini (`gemini-flash-latest`)**. Review classification and summary generation run asynchronously in background threads off the `POST /reviews/` write path; textless reviews derive sentiment deterministically (`source: "rating_only"`).
+
+| Method | Path | Auth | Body / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/ai/salons/{salon_id}/review-summary/` | Public (`APPROVED` salons with active owner) | — | `SalonReviewSummary` (`salon_id`, `summary_text`, `top_positives`, `top_complaints`, `positive_percent`, `review_count`, `updated_at`) |
+| `GET` | `/ai/admin/flagged-reviews/` | `ROLE_ADMIN` | Query `status?` (`PENDING_REVIEW \| OK \| HIDDEN \| ALL`, default `PENDING_REVIEW`) | `FlaggedReview[]` |
+| `PATCH` | `/ai/admin/flagged-reviews/{review_id}/` | `ROLE_ADMIN` | `{ moderation_status: "OK" \| "HIDDEN", note? }` | `FlaggedReview` (hiding removes from public listings, recalculates salon ratings, regenerates summary, logs to `AuditLog`) |

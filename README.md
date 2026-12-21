@@ -15,10 +15,10 @@ Cross-platform React Native + Expo Router (TypeScript) mobile client for **BookM
 
 | Role | Email | Key Capabilities |
 |---|---|---|
-| **Customer** | `customer@bookmylook.az` | Salon search/filters, interactive map + GPS distance sorting, 4-step booking wizard with live slots & `409` handling, `PENDING` digital voucher, 2h reschedule/cancel cutoff, verified reviews w/ photos, favorites, inbox |
+| **Customer** | `customer@bookmylook.az` | Salon search/filters, interactive map + GPS distance sorting, AI-generated salon review summaries, 4-step booking wizard with live slots & `409` handling, `PENDING` digital voucher, 2h reschedule/cancel cutoff, verified reviews w/ photos, favorites, inbox |
 | **Staff / Stylist** | `staff@bookmylook.az` | Salon Invite Code onboarding (`staff_profile === null` gate), daily/weekly schedule, confirm/decline/start/complete/no-show, at-salon payment settlement (`CASH` / `CARD_AT_POS`), shifts, breaks/time-off, portfolio upload |
 | **Salon Owner** | `owner@bookmylook.az` | Multi-salon overview + `CHANGES_REQUESTED`/`SUSPENDED` banners, salon registration form (Tax ID/VOEN, multipart cert/cover/gallery, 7-day hours, on-demand GPS), calendar + staff/status filters + payment settlement, services CRUD, staff roster + Invite Code copy/regenerate, `daily`/`monthly` analytics charts |
-| **System Admin** | `admin@bookmylook.az` | Salon approval queue with certificate preview & mandatory review note on `REJECTED`/`CHANGES_REQUESTED`, user & salon suspension/reactivation moderation, service categories CRUD, audit logs |
+| **System Admin** | `admin@bookmylook.az` | Salon approval queue with certificate preview & mandatory review note on `REJECTED`/`CHANGES_REQUESTED`, AI Reviews moderation queue for flagged toxic/spam/mismatch reviews, user & salon suspension/reactivation moderation, service categories CRUD, audit logs |
 
 Quick demo buttons are available directly on `/(auth)/login` when `EXPO_PUBLIC_USE_MOCK_API=true`.
 
@@ -37,7 +37,9 @@ To point the mobile client at the live Django REST backend:
 1. Set `EXPO_PUBLIC_USE_MOCK_API=false`
 2. Set `EXPO_PUBLIC_API_URL=https://<your-django-host>/api`
 
-See [`docs/api-contract.md`](docs/api-contract.md) for the canonical REST + `multipart/form-data` contract expected by the backend.
+See [`docs/api-contract.md`](docs/api-contract.md) for the canonical REST + `multipart/form-data` contract expected by the backend, and the updated SRS v2.1.0 ([`docs/BookMyLook_SRS_v2.1.pdf`](docs/BookMyLook_SRS_v2.1.pdf) / [`docs/BookMyLook_SRS_v2.1.md`](docs/BookMyLook_SRS_v2.1.md)) including AI Review Insights (`FR-23`–`FR-25`, `NFR-10`).
+
+Live web demo (GitHub Pages): https://emil2423.github.io/BookMyLook/
 
 ---
 
